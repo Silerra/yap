@@ -52,7 +52,11 @@ describe('migrateSettings', () => {
     expect(migrated.customPlusVoice).toBe('developer');
     expect(migrated.enhancementLevel).toBe('high');
     // The stored label is recomputed in the current wording.
-    expect(migrated.hotkey).toEqual({ keyCode: 61, modifiers: 0, label: 'Right Option (⌥)' });
+    expect(migrated.hotkey).toEqual(
+      process.platform === 'linux'
+        ? { keyCode: 49, modifiers: 786432, label: '\u2303\u2325Space' }
+        : { keyCode: 61, modifiers: 0, label: 'Right Option (⌥)' },
+    );
     expect(migrated.showOverlay).toBe(false);
     expect(migrated.launchAtLogin).toBe(true);
     expect(migrated.setupComplete).toBe(true);

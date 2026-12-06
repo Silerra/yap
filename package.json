@@ -11,6 +11,7 @@
   "private": true,
   "type": "module",
   "description": "Free, open source dictation for macOS and Windows. A Wispr Flow alternative with fast Groq transcription and optional local Whisper.",
+  "desktopName": "ai.yap.Yap",
   "keywords": [
     "dictation",
     "speech-to-text",
@@ -32,6 +33,7 @@
     "test:e2e": "node tests/e2e/dictation.e2e.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "build:native": "node scripts/build-helper-platform.js",
+    "install:dev-desktop": "node scripts/install-dev-desktop.js",
     "test:helper": "node scripts/helper-smoke-test.mjs",
     "package": "npm run build && npm run build:native && electron-builder",
     "release:mac": "node scripts/release-mac.mjs",
@@ -114,6 +116,10 @@
         "package.json",
         "!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**"
       ]
+    },
+    "linux": {
+      "executableName": "ai.yap.Yap",
+      "category": "Utility"
     },
     "nsis": {
       "oneClick": false,
