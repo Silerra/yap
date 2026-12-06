@@ -399,9 +399,13 @@ function createAppMenu(): void {
 }
 
 function getTrayIconPath(): string {
+  // macOS recolours a template image for the menu bar. Linux and Windows
+  // render the pixels as they are, so a black template would disappear on a
+  // dark panel. Use the app icon there instead.
+  const filename = process.platform === 'darwin' ? 'trayTemplate.png' : 'appIcon.png';
   return app.isPackaged
-    ? path.join(process.resourcesPath, 'icons', 'trayTemplate.png')
-    : path.join(projectRoot, 'build', 'icons', 'trayTemplate.png');
+    ? path.join(process.resourcesPath, 'icons', filename)
+    : path.join(projectRoot, 'build', 'icons', filename);
 }
 
 function updateTrayMenu(): void {
@@ -423,8 +427,14 @@ function updateTrayMenu(): void {
 
 function createTray(): void {
   const icon = nativeImage.createFromPath(getTrayIconPath());
-  icon.setTemplateImage(true);
-  tray = new Tray(icon);
+  if (process.platform === 'darwin') {
+    icon.setTemplateImage(true);
+    tray = new Tray(icon);
+  } else {
+    // The source is a 1024 px app icon; tray implementations expect a small
+    // pixmap and do not always scale it down themselves.
+    tray = new Tray(icon.resize({ width: 32, height: 32 }));
+  }
   tray.setToolTip('Yap');
   updateTrayMenu();
   tray.on('click', () => showMainWindow());
