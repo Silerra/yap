@@ -2,7 +2,7 @@ import { app } from 'electron';
 import path from 'node:path';
 
 import type { AppSettings } from '../shared/types';
-import { DEFAULT_HOTKEY, DEFAULT_HOTKEY_WINDOWS } from '../shared/hotkeys';
+import { DEFAULT_HOTKEY, DEFAULT_HOTKEY_LINUX, DEFAULT_HOTKEY_WINDOWS } from '../shared/hotkeys';
 import { DEFAULT_CLOUD_MODEL, DEFAULT_LOCAL_MODEL, DEFAULT_REWRITE_MODEL } from '../shared/models';
 
 export const APP_NAME = 'Yap';
@@ -26,7 +26,12 @@ export function createDefaultSettings(): AppSettings {
     styleMode: 'conversation',
     customPlusVoice: 'conversation',
     enhancementLevel: 'medium',
-    hotkey: process.platform === 'win32' ? DEFAULT_HOTKEY_WINDOWS : DEFAULT_HOTKEY,
+    hotkey:
+      process.platform === 'win32'
+        ? DEFAULT_HOTKEY_WINDOWS
+        : process.platform === 'linux'
+          ? DEFAULT_HOTKEY_LINUX
+          : DEFAULT_HOTKEY,
     autoPaste: true,
     copyToClipboard: false,
     showOverlay: true,

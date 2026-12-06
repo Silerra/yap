@@ -16,8 +16,12 @@ export interface ListenerStatus {
 }
 
 export interface HotkeySignal {
-  /** 'chord': another key was pressed while the hotkey was held, so it was used as a modifier. */
-  type: 'down' | 'up' | 'chord';
+  /**
+   * 'toggle': the platform reports a completed activation instead of press and
+   * release, so each signal flips between recording and idle.
+   * 'chord': another key was pressed while the hotkey was held, so it was used as a modifier.
+   */
+  type: 'down' | 'up' | 'chord' | 'toggle';
 }
 
 /** Pastes into whatever has keyboard focus. No app or window is ever brought forward. */
@@ -42,7 +46,7 @@ export interface NativeBridgeEvents {
 }
 
 export abstract class NativeBridge extends EventEmitter<NativeBridgeEvents> {
-  abstract readonly kind: 'mac' | 'windows' | 'none';
+  abstract readonly kind: 'mac' | 'windows' | 'linux' | 'none';
 
   /** Starts the helper. Resolves false when no helper binary is available. */
   abstract start(): Promise<boolean>;
@@ -65,7 +69,7 @@ export abstract class NativeBridge extends EventEmitter<NativeBridgeEvents> {
 
 const GRANTED: NativePermissions = { accessibility: true, inputMonitoring: true, postEvents: true };
 
-/** Used where no helper exists (Linux development builds). */
+/** Used on platforms without a native bridge or global shortcut backend. */
 export class NullBridge extends NativeBridge {
   readonly kind = 'none' as const;
 

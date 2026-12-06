@@ -616,6 +616,7 @@ async function bootstrap(): Promise<void> {
     platform: process.platform,
     arch: process.arch,
     electron: process.versions.electron,
+    bridge: bridge.kind,
     logPath: log.transports.file.getFile().path,
   });
 

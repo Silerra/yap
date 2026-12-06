@@ -133,4 +133,46 @@ describe('GestureMachine', () => {
     machine.keyDown();
     expect(actions).toEqual(['start', 'handsfree', 'start']);
   });
+
+  describe('toggle', () => {
+    it('starts on the first activation and stops on the next', () => {
+      expect(machine.toggle()).toBe(true);
+      expect(actions).toEqual(['start']);
+      expect(machine.current).toBe('holding');
+
+      expect(machine.toggle()).toBe(false);
+      expect(actions).toEqual(['start', 'stop']);
+      expect(machine.current).toBe('idle');
+    });
+
+    it('is not affected by the double-tap window', () => {
+      machine.toggle();
+      clock.advance(DOUBLE_TAP_WINDOW_MS * 4);
+      machine.toggle();
+      expect(actions).toEqual(['start', 'stop']);
+      expect(machine.current).toBe('idle');
+    });
+
+    it('stops a hands-free recording too', () => {
+      machine.keyDown();
+      machine.keyUp();
+      machine.keyDown();
+      machine.keyUp();
+      expect(machine.current).toBe('handsfree');
+
+      expect(machine.toggle()).toBe(false);
+      expect(actions).toEqual(['start', 'handsfree', 'stop']);
+      expect(machine.current).toBe('idle');
+    });
+
+    it('ignores a toggle while a chord left it releasing', () => {
+      machine.keyDown();
+      machine.chord();
+      expect(machine.current).toBe('releasing');
+
+      expect(machine.toggle()).toBe(false);
+      expect(machine.current).toBe('releasing');
+      expect(actions).toEqual(['start', 'cancel']);
+    });
+  });
 });
