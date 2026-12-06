@@ -56,3 +56,31 @@ export const systemPreferences = {
   getMediaAccessStatus: () => 'granted',
   askForMediaAccess: async () => true,
 };
+
+let shortcutHandlers = new Map<string, () => void>();
+let shortcutRegistrationFails = false;
+
+export const globalShortcut = {
+  register: (accelerator: string, callback: () => void) => {
+    if (shortcutRegistrationFails) return false;
+    shortcutHandlers.set(accelerator, callback);
+    return true;
+  },
+  unregister: (accelerator: string) => {
+    shortcutHandlers.delete(accelerator);
+  },
+  unregisterAll: () => {
+    shortcutHandlers.clear();
+  },
+  isRegistered: (accelerator: string) => shortcutHandlers.has(accelerator),
+  // Test hooks: not part of Electron's API.
+  __trigger: (accelerator: string) => shortcutHandlers.get(accelerator)?.(),
+  __registered: () => [...shortcutHandlers.keys()],
+  __failRegistration: (fail: boolean) => {
+    shortcutRegistrationFails = fail;
+  },
+  __reset: () => {
+    shortcutHandlers = new Map();
+    shortcutRegistrationFails = false;
+  },
+};

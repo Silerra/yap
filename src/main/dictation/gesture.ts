@@ -5,6 +5,8 @@
  *   double tap      start on the first press, keep recording hands-free,
  *                   the next press stops
  *   single tap      start on press, cancel when no second tap follows
+ *   toggle          start/stop per activation, for platforms that cannot
+ *                   report a release (Wayland global shortcuts)
  *
  * Recording starts on the very first press in every case. Waiting to find
  * out whether a press is a tap or a hold would cut off the first words.
@@ -92,6 +94,26 @@ export class GestureMachine {
       case 'idle':
         break;
     }
+  }
+
+  /**
+   * Platforms that cannot report a key release (Wayland global shortcuts)
+   * flip between recording and idle on every activation instead.
+   * Returns whether the recording is now running.
+   */
+  toggle(): boolean {
+    if (this.state === 'idle') {
+      this.state = 'holding';
+      this.downAt = this.clock.now();
+      this.onAction('start');
+      return true;
+    }
+    if (this.state !== 'releasing') {
+      this.clearTimer();
+      this.state = 'idle';
+      this.onAction('stop');
+    }
+    return false;
   }
 
   /** Another key went down while the hotkey was held: it is being used as a modifier. */

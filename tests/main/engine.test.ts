@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { WebContents } from 'electron';
 
 import type { AppRule, AppSettings, AppStatus, FocusInfo, PermissionsState, RecorderCommand } from '../../src/shared/types';
+import { hotkeyLabel } from '../../src/shared/hotkeys';
+import { de } from '../../src/shared/i18n/de';
 
 const pipeline = vi.hoisted(() => ({
   transcribe: vi.fn(),
@@ -183,6 +185,17 @@ describe('DictationEngine', () => {
     await flush();
     expect(commands).toEqual([{ type: 'start', sessionId: 1, encodeOpus: true }]);
     expect(statuses.at(-1)?.phase).toBe('listening');
+  });
+
+  it('starts and stops recording on toggle signals', async () => {
+    engine.handleHotkey({ type: 'toggle' });
+    await flush();
+    expect(commands).toEqual([{ type: 'start', sessionId: 1, encodeOpus: true }]);
+    expect(statuses.at(-1)?.phase).toBe('listening');
+
+    engine.handleHotkey({ type: 'toggle' });
+    await waitFor(() => commands.some((command) => command.type === 'stop'));
+    expect(commands.map((command) => command.type)).toEqual(['start', 'stop']);
   });
 
   it('pastes the polished text and restores the clipboard when copying is off', async () => {
@@ -441,12 +454,23 @@ describe('DictationEngine', () => {
     setLocale('de');
     try {
       engine.refreshStatus();
-      expect(statuses.at(-1)).toMatchObject({ phase: 'idle', title: 'Bereit', detail: 'Halte Fn gedrückt, um zu diktieren.' });
+      expect(statuses.at(-1)).toMatchObject({
+        phase: 'idle',
+        title: 'Bereit',
+        detail: process.platform === 'linux'
+          ? de.status.pressToDictate(hotkeyLabel(settings.hotkey, de.keys))
+          : de.status.holdToDictate(hotkeyLabel(settings.hotkey, de.keys)),
+      });
 
       settings = { ...settings, hotkey: { keyCode: 61, modifiers: 0, label: 'Right Option (⌥)' } };
       engine.handleHotkey({ type: 'down' });
       await flush();
-      expect(statuses.at(-1)).toMatchObject({ title: 'Hört zu', detail: 'Lass Rechte Wahltaste (⌥) los, um zu beenden.' });
+      expect(statuses.at(-1)).toMatchObject({
+        title: 'Hört zu',
+        detail: process.platform === 'linux'
+          ? de.status.pressAgainToFinish(hotkeyLabel(settings.hotkey, de.keys))
+          : de.status.releaseToFinish(hotkeyLabel(settings.hotkey, de.keys)),
+      });
       now += 1_200;
       engine.handleHotkey({ type: 'up' });
       await waitFor(() => statuses.at(-1)?.phase === 'done');

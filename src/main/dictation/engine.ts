@@ -29,6 +29,8 @@ import { isLikelyHallucination, NothingHeardError, polish, SILENCE_PEAK_RMS, SPE
 
 /** Hard stop for a forgotten hands-free recording. */
 const MAX_RECORDING_MS = 10 * 60 * 1000;
+/** Linux binds the dictation key as a global shortcut: press starts, press stops. */
+const TOGGLE_HOTKEY = process.platform === 'linux';
 /** The recorder answers a stop within a few milliseconds. Anything past this is a dead window. */
 const AUDIO_TIMEOUT_MS = 5_000;
 const MIN_RECORDING_MS = 200;
@@ -114,6 +116,10 @@ export class DictationEngine {
   handleHotkey(signal: HotkeySignal): void {
     if (signal.type === 'chord') {
       this.gesture.chord();
+      return;
+    }
+    if (signal.type === 'toggle') {
+      this.host.notifyHotkey(this.gesture.toggle());
       return;
     }
     this.host.notifyHotkey(signal.type === 'down');
@@ -661,7 +667,11 @@ export class DictationEngine {
       this.host.setStatus({
         phase: 'listening',
         title: handsfree ? status.handsfree : status.listening,
-        detail: handsfree ? status.pressToFinish(label) : status.releaseToFinish(label),
+        detail: TOGGLE_HOTKEY
+          ? status.pressAgainToFinish(label)
+          : handsfree
+            ? status.pressToFinish(label)
+            : status.releaseToFinish(label),
         handsfree,
       });
       return;
@@ -678,7 +688,13 @@ export class DictationEngine {
       return;
     }
 
-    this.host.setStatus(this.lastResult ?? { phase: 'idle', title: status.ready, detail: status.holdToDictate(label) });
+    this.host.setStatus(
+      this.lastResult ?? {
+        phase: 'idle',
+        title: status.ready,
+        detail: TOGGLE_HOTKEY ? status.pressToDictate(label) : status.holdToDictate(label),
+      },
+    );
   }
 
   private showResult(status: AppStatus): void {
