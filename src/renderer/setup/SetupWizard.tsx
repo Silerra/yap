@@ -20,6 +20,10 @@ type Step = SetupStep;
 function permissionsReady(state: AppState): boolean {
   const { permissions } = state;
   const micReady = permissions.microphone === 'granted' || permissions.microphone === 'unknown';
+  // Linux has no permission prompts, but the global shortcut can still fail
+  // to register (portal denied, key already taken). Do not call setup done
+  // while the dictation key cannot start a recording.
+  if (state.platform === 'linux') return micReady && permissions.hotkeyActive;
   if (!permissions.nativePermissionsRequired) return micReady;
   return micReady && permissions.accessibility && permissions.hotkeyActive;
 }
@@ -134,6 +138,11 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
             <h1 className="setup-title">{t.setup.shortcutTitle}</h1>
             <p className="setup-lead">{t.setup.shortcutLead}</p>
             <HotkeySettings state={state} onSave={(hotkey) => void run('hotkey', async () => onState(await window.yap.updateSettings({ hotkey })))} />
+            {!state.permissions.hotkeyActive && (
+              <Notice tone="warning">
+                {t.hotkey.errors[state.permissions.hotkeyError ?? 'listener-failed']}
+              </Notice>
+            )}
             <HotkeyTester state={state} />
             <SetupNav onBack={back}>
               <Button variant="primary" onClick={next}>

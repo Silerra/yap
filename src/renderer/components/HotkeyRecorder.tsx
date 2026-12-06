@@ -50,10 +50,21 @@ function modifierFlagForKeyCode(keyCode: number): number {
   }
 }
 
-function HotkeyCapture({ current, onSave }: { current: HotkeyConfig; onSave: (config: HotkeyConfig) => void }) {
+function HotkeyCapture({
+  current,
+  onSave,
+  allowModifierOnly,
+  idleHint,
+}: {
+  current: HotkeyConfig;
+  onSave: (config: HotkeyConfig) => void;
+  allowModifierOnly: boolean;
+  idleHint: string;
+}) {
   const t = useT();
   const [recording, setRecording] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const pending = useRef<{ keyCode: number; modifiers: number } | null>(null);
 
   useEffect(() => {
@@ -63,6 +74,7 @@ function HotkeyCapture({ current, onSave }: { current: HotkeyConfig; onSave: (co
       onSave({ ...config, label: buildHotkeyLabel(config.keyCode, config.modifiers) });
       setRecording(false);
       setPreview(null);
+      setWarning(null);
       pending.current = null;
     };
 
@@ -73,6 +85,7 @@ function HotkeyCapture({ current, onSave }: { current: HotkeyConfig; onSave: (co
       if (event.code === 'Escape') {
         setRecording(false);
         setPreview(null);
+        setWarning(null);
         pending.current = null;
         return;
       }
@@ -99,7 +112,20 @@ function HotkeyCapture({ current, onSave }: { current: HotkeyConfig; onSave: (co
     const handleKeyUp = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      if (pending.current) finish(pending.current);
+      if (!pending.current) return;
+
+      // Linux registers the dictation key as a global shortcut. A global
+      // shortcut cannot consist of a single modifier, so reject it here
+      // instead of saving a key that will never fire.
+      if (!allowModifierOnly && MODIFIER_ONLY_KEYCODES.has(pending.current.keyCode)) {
+        pending.current = null;
+        setPreview(null);
+        setWarning(t.hotkey.needsCombination);
+        setRecording(false);
+        return;
+      }
+
+      finish(pending.current);
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
@@ -108,14 +134,14 @@ function HotkeyCapture({ current, onSave }: { current: HotkeyConfig; onSave: (co
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('keyup', handleKeyUp, true);
     };
-  }, [recording, onSave, t]);
+  }, [recording, onSave, t, allowModifierOnly]);
 
   return (
     <div className="hotkey-capture">
       <div className="row">
         <div className="row-text">
           <strong>{t.hotkey.dictationKey}</strong>
-          <span>{recording ? t.hotkey.recordingHint : t.hotkey.idleHint}</span>
+          <span>{recording ? t.hotkey.recordingHint : idleHint}</span>
         </div>
         <button
           type="button"
@@ -123,12 +149,14 @@ function HotkeyCapture({ current, onSave }: { current: HotkeyConfig; onSave: (co
           onClick={() => {
             setRecording((value) => !value);
             setPreview(null);
+            setWarning(null);
             pending.current = null;
           }}
         >
           {recording ? preview ?? t.hotkey.pressKey : hotkeyLabel(current, t.keys)}
         </button>
       </div>
+      {warning && <Notice tone="warning">{warning}</Notice>}
     </div>
   );
 }
@@ -164,6 +192,7 @@ export function HotkeySettings({ state, onSave }: { state: AppState; onSave: (co
   const hotkey = state.settings.hotkey;
   const isFn = hotkey.keyCode === FN_KEY_CODE && hotkey.modifiers === 0;
   const isMac = state.platform === 'darwin';
+  const isLinux = state.platform === 'linux';
 
   return (
     <div className="hotkey-settings">
@@ -175,7 +204,14 @@ export function HotkeySettings({ state, onSave }: { state: AppState; onSave: (co
           onChange={(value) => onSave(value ? FN_HOTKEY : RIGHT_ALT_HOTKEY)}
         />
       )}
-      {(!isMac || !isFn) && <HotkeyCapture current={hotkey} onSave={onSave} />}
+      {(!isMac || !isFn) && (
+        <HotkeyCapture
+          current={hotkey}
+          onSave={onSave}
+          allowModifierOnly={!isLinux}
+          idleHint={isLinux ? t.hotkey.idleHintLinux : t.hotkey.idleHint}
+        />
+      )}
       {isMac && <FnKeyNotice state={state} />}
     </div>
   );

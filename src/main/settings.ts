@@ -13,7 +13,7 @@ import type {
   TranscriptionMode,
   UpdateSettingsInput,
 } from '../shared/types';
-import { buildHotkeyLabel } from '../shared/hotkeys';
+import { buildHotkeyLabel, MODIFIER_ONLY_KEYCODES } from '../shared/hotkeys';
 import { UI_LANGUAGES } from '../shared/i18n';
 import { isValidAccelerator } from '../shared/shortcuts';
 import { CLOUD_MODELS, LANGUAGES, LOCAL_MODELS, REWRITE_MODELS } from '../shared/models';
@@ -114,6 +114,15 @@ export function migrateSettings(raw: unknown, defaults: AppSettings): AppSetting
     defaults.localModel,
   );
 
+  const storedHotkey = isHotkey(source.hotkey) ? source.hotkey : defaults.hotkey;
+  // Linux binds the dictation key as a global shortcut, which needs a regular
+  // key to complete the combination. A lone modifier (including fn) from an
+  // older or shared settings file must not leave the app without a hotkey.
+  const hotkey =
+    process.platform === 'linux' && MODIFIER_ONLY_KEYCODES.has(storedHotkey.keyCode)
+      ? defaults.hotkey
+      : { ...storedHotkey, label: buildHotkeyLabel(storedHotkey.keyCode, storedHotkey.modifiers) };
+
   return {
     settingsVersion: SETTINGS_VERSION,
     storageDirectory:
@@ -135,9 +144,7 @@ export function migrateSettings(raw: unknown, defaults: AppSettings): AppSetting
     customPlusVoice: pick(source.customPlusVoice, VOICES, defaults.customPlusVoice),
     enhancementLevel: pick(source.enhancementLevel, LEVELS, defaults.enhancementLevel),
     // Labels are derived, so older wordings (Right ⌥) follow the current one.
-    hotkey: isHotkey(source.hotkey)
-      ? { ...source.hotkey, label: buildHotkeyLabel(source.hotkey.keyCode, source.hotkey.modifiers) }
-      : defaults.hotkey,
+    hotkey,
     autoPaste: bool(source.autoPaste, defaults.autoPaste),
     copyToClipboard: bool(source.copyToClipboard, defaults.copyToClipboard),
     showOverlay: bool(source.showOverlay, defaults.showOverlay),

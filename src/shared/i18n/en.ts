@@ -382,7 +382,10 @@ export const en = {
     dictationKey: 'Dictation key',
     recordingHint: 'Press the key or combination. Escape cancels.',
     idleHint: 'Hold it to talk, double tap for hands-free.',
+    idleHintLinux: 'Press it to start recording, press it again to stop.',
     pressKey: 'Press a key…',
+    needsCombination:
+      'A global shortcut needs a regular key. Hold Ctrl, Alt or Shift and press a key.',
     useFn: 'Use the fn key',
     useFnHint: 'Hold fn (🌐) to dictate. Works on every Mac keyboard.',
     keyboardSettings: 'Keyboard Settings',
@@ -404,7 +407,7 @@ export const en = {
       'helper-crashing': 'The native helper keeps stopping. Quit and reopen Yap.',
       reconnecting: 'Reconnecting the keyboard listener…',
       'fn-unsupported': 'The fn key is not available on Windows. Choose a different dictation key.',
-      'key-unsupported': 'This key cannot be the dictation key on Windows. Choose a different one.',
+      'key-unsupported': 'This key cannot be the dictation key. Choose a different one.',
       'listener-failed': 'The shortcut listener could not start.',
       stopped: 'The shortcut listener stopped.',
       unsupported: 'There is no global shortcut support on this system.',
@@ -498,9 +501,11 @@ export const en = {
   status: {
     ready: 'Ready',
     holdToDictate: (key: string) => `Hold ${key} to dictate.`,
+    pressToDictate: (key: string) => `Press ${key} to start recording, press it again to stop.`,
     listening: 'Listening',
     handsfree: 'Hands-free',
     pressToFinish: (key: string) => `Press ${key} to finish.`,
+    pressAgainToFinish: (key: string) => `Press ${key} again to finish.`,
     releaseToFinish: (key: string) => `Release ${key} to finish.`,
     phases: {
       transcribing: 'Transcribing',
