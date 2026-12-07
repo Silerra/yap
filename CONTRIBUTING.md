@@ -14,6 +14,8 @@ npm run dev
 
 `npm ci` downloads the Electron runtime in its `postinstall` step, so the first install takes longer. Electron 43 no longer ships its own install script; `package.json` runs the `install-electron` binary instead.
 
+On Linux there is no native helper, so skip `npm run build:native`. On Wayland, run `npm run install:dev-desktop` once before the first `npm run dev` so the portal can resolve the `ai.yap.Yap` app id.
+
 The project uses Electron, React and TypeScript. UI text lives in `src/shared/i18n/en.ts` and `src/shared/i18n/de.ts`; update both when a change affects visible text. Support light and dark appearance. Keep API keys in the app's settings rather than source files.
 
 ## Before opening a pull request
