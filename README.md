@@ -77,6 +77,13 @@ npm run dev
 
 `npm ci` downloads the Electron runtime in its `postinstall` step, so the first install takes longer.
 
+On Linux there is no native helper, so skip `npm run build:native`. If you use Wayland, install the development desktop entry once so the portal can resolve the `ai.yap.Yap` app id before starting the app:
+
+```bash
+npm run install:dev-desktop
+npm run dev
+```
+
 The setup wizard guides you through choosing an engine, connecting Groq or downloading a local model, granting permissions and testing your shortcut. Create your own Groq key at [console.groq.com/keys](https://console.groq.com/keys). Never paste it into a GitHub issue.
 
 ![Yap welcome screen with the Y logo and first-run setup](assets/screenshots/welcome-light.png)
