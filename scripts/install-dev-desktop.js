@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,11 +19,23 @@ const desktopFile = path.join(applications, 'ai.yap.Yap.desktop');
 const electron = path.join(projectRoot, 'node_modules', '.bin', 'electron');
 const icon = path.join(projectRoot, 'build', 'icons', 'appIcon.png');
 
+/* The desktop entry spec treats the Exec value as shell-like arguments: paths
+   with spaces need quotes, and `%` starts a field code. */
+function execArg(value) {
+  const escaped = value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/`/g, '\\`')
+    .replace(/\$/g, '\\$')
+    .replace(/%/g, '%%');
+  return `"${escaped}"`;
+}
+
 const entry = `[Desktop Entry]
 Type=Application
 Name=Yap (Dev)
 Comment=Dictation from Yap's development checkout
-Exec=${electron} ${projectRoot} %U
+Exec=${execArg(electron)} ${execArg(projectRoot)} %U
 Icon=${icon}
 Terminal=false
 Categories=Utility;
@@ -32,6 +44,16 @@ X-Yap-Dev=true
 `;
 
 mkdirSync(applications, { recursive: true });
+if (existsSync(desktopFile)) {
+  const existing = readFileSync(desktopFile, 'utf8');
+  // An installed Yap already provides the portal identity. Overwriting it
+  // would point the user's launcher at this checkout, so leave it alone.
+  if (!existing.includes('X-Yap-Dev=true')) {
+    console.log(`[dev] keeping the existing ${desktopFile}`);
+    console.log('[dev] It already gives GNOME the portal app id ai.yap.Yap.');
+    process.exit(0);
+  }
+}
 writeFileSync(desktopFile, entry, 'utf8');
 console.log(`[dev] wrote ${desktopFile}`);
 console.log('[dev] GNOME can now resolve the portal app id ai.yap.Yap.');
