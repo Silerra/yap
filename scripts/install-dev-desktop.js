@@ -19,16 +19,18 @@ const desktopFile = path.join(applications, 'ai.yap.Yap.desktop');
 const electron = path.join(projectRoot, 'node_modules', '.bin', 'electron');
 const icon = path.join(projectRoot, 'build', 'icons', 'appIcon.png');
 
-/* The desktop entry spec treats the Exec value as shell-like arguments: paths
-   with spaces need quotes, and `%` starts a field code. */
+/* The desktop entry spec applies two escape layers to `Exec`: first quoting
+   for each argument (`"`, `` ` ``, `$`, `\`), then the general string escape
+   rule, which doubles every backslash that quoting introduced. `%` starts a
+   field code, so a literal one becomes `%%`. */
 function execArg(value) {
-  const escaped = value
+  const quoted = `"${value
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
     .replace(/`/g, '\\`')
     .replace(/\$/g, '\\$')
-    .replace(/%/g, '%%');
-  return `"${escaped}"`;
+    .replace(/%/g, '%%')}"`;
+  return quoted.replace(/\\/g, '\\\\');
 }
 
 const entry = `[Desktop Entry]
