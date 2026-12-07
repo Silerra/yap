@@ -118,7 +118,11 @@ export class LinuxBridge extends NativeBridge {
   }
 
   private unregister(): void {
-    // Invalidate callbacks even if Electron fails to remove them.
+    // Electron 43's portal path ignores unregister(): the callback stays in
+    // Chromium's command map and the binding stays reserved until the process
+    // (and with it the portal session) ends. Electron 45 fixes that upstream
+    // with ClearPortalCommand(). The generation bump keeps the stale callback
+    // inert in the meantime.
     this.generation += 1;
     if (this.accelerator) globalShortcut.unregister(this.accelerator);
     this.accelerator = null;
