@@ -337,6 +337,7 @@ export const de: Messages = {
     skip: 'Vorerst überspringen',
     shortcutTitle: 'Wähl deine Taste',
     shortcutLead: 'Halte sie gedrückt, während du sprichst. Tipp zweimal für freihändiges Diktieren und noch einmal zum Beenden.',
+    shortcutLeadLinux: 'Drücken startet, erneut drücken beendet. GNOME fragt einmal, ob Yap die Taste verwenden darf.',
     tryTitle: 'Ausprobieren',
     finish: 'Yap verwenden',
     testerInactive: 'Die Tastenerkennung läuft noch nicht. Sieh im Schritt Zugriff nach.',
@@ -346,6 +347,7 @@ export const de: Messages = {
 
   tryIt: {
     hint: 'Klick in das Feld, halte {key} gedrückt, sag einen Satz und lass los.',
+    hintLinux: 'Klick in das Feld, drück {key}, sag einen Satz und drück {key} erneut.',
     placeholder: 'Hier landen deine Worte…',
   },
 

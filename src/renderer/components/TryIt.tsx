@@ -18,7 +18,7 @@ export function TryIt({ state, autoFocus = false }: { state: AppState; autoFocus
 
   return (
     <div className="try-it">
-      <p className="muted">{rich(t.tryIt.hint, { key: <HotkeyCap state={state} /> })}</p>
+      <p className="muted">{rich(state.platform === 'linux' ? t.tryIt.hintLinux : t.tryIt.hint, { key: <HotkeyCap state={state} /> })}</p>
       <textarea
         ref={area}
         className="input try-area"

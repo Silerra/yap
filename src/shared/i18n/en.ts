@@ -347,6 +347,7 @@ export const en = {
     skip: 'Skip for now',
     shortcutTitle: 'Pick your key',
     shortcutLead: 'Hold it while you talk. Tap it twice to dictate hands-free, tap once more to finish.',
+    shortcutLeadLinux: 'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut.',
     tryTitle: 'Try it',
     finish: 'Start using Yap',
     testerInactive: 'The shortcut listener is not running yet. Check the access step.',
@@ -357,6 +358,7 @@ export const en = {
   tryIt: {
     /** {key} is the dictation key as a keycap. */
     hint: 'Click into the box, hold {key}, say a sentence and let go.',
+    hintLinux: 'Click into the box, press {key}, say a sentence and press {key} again.',
     placeholder: 'Your words land here…',
   },
 
