@@ -26,6 +26,12 @@ export class LinuxBridge extends NativeBridge {
   private accelerator: string | null = null;
   private hotkey: HotkeyConfig | null = null;
   private status: ListenerStatus = { active: false, mode: null, error: 'unsupported' };
+  /**
+   * Bumped whenever the binding is replaced or released. Electron 43's portal
+   * path does not remove the old callback on unregister(), so a generation
+   * check keeps a previous accelerator from still starting a recording.
+   */
+  private generation = 0;
 
   async start(): Promise<boolean> {
     // There is no helper process to start; listen() does the real work.
@@ -55,8 +61,10 @@ export class LinuxBridge extends NativeBridge {
     }
 
     try {
-      console.log('[yap] registering global shortcut:', accelerator);
+      console.log('[yap] requesting global shortcut bind:', accelerator);
+      const generation = this.generation;
       const registered = globalShortcut.register(accelerator, () => {
+        if (generation !== this.generation) return;
         this.emit('hotkey', { type: 'toggle' });
       });
       if (!registered) {
@@ -69,7 +77,12 @@ export class LinuxBridge extends NativeBridge {
     }
 
     this.accelerator = accelerator;
-    console.log('[yap] global shortcut registered:', accelerator);
+    // Electron 43/45 return true once the bind request reaches the portal.
+    // They cannot report whether the user or the compositor granted it, and
+    // Electron 46's `registration-resolved` event is not available yet. The
+    // optimistic status is the only signal we have; setup's try-it step shows
+    // whether the key actually works.
+    console.log('[yap] global shortcut bind requested:', accelerator);
     return this.setListener({ active: true, mode: 'listen-only', error: null });
   }
 
@@ -105,6 +118,8 @@ export class LinuxBridge extends NativeBridge {
   }
 
   private unregister(): void {
+    // Invalidate callbacks even if Electron fails to remove them.
+    this.generation += 1;
     if (this.accelerator) globalShortcut.unregister(this.accelerator);
     this.accelerator = null;
   }
