@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url';
  * Run once per development machine: npm run install:dev-desktop
  */
 
+if (process.platform !== 'linux') {
+  console.log('[dev] the ai.yap.Yap desktop entry is only needed on Linux');
+  process.exit(0);
+}
+
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
 const applications = path.join(dataHome, 'applications');
