@@ -9,6 +9,7 @@ const shortcuts = globalShortcut as typeof globalShortcut & {
   __trigger: (accelerator: string) => void;
   __registered: () => string[];
   __failRegistration: (fail: boolean) => void;
+  __leakUnregister: (leak: boolean) => void;
   __reset: () => void;
 };
 
@@ -49,6 +50,23 @@ describe('LinuxBridge', () => {
     await bridge.listen({ keyCode: 49, modifiers: 0, label: 'Space' });
 
     expect(shortcuts.__registered()).toEqual(['Space']);
+  });
+
+  it('ignores activations from a binding Electron could not unbind', async () => {
+    const bridge = new LinuxBridge();
+    const signals = collectSignals(bridge);
+    await bridge.listen(DEFAULT_HOTKEY_LINUX);
+
+    // Electron 43 keeps portal callbacks on unregister(); the old key must not
+    // keep starting recordings after the user picks a new one.
+    shortcuts.__leakUnregister(true);
+    await bridge.listen({ keyCode: 49, modifiers: 0, label: 'Space' });
+
+    shortcuts.__trigger('Control+Alt+Space');
+    expect(signals).toEqual([]);
+
+    shortcuts.__trigger('Space');
+    expect(signals).toEqual([{ type: 'toggle' }]);
   });
 
   it('rejects a lone modifier, which a global shortcut cannot bind', async () => {

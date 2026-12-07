@@ -59,6 +59,7 @@ export const systemPreferences = {
 
 let shortcutHandlers = new Map<string, () => void>();
 let shortcutRegistrationFails = false;
+let shortcutUnregisterLeaks = false;
 
 export const globalShortcut = {
   register: (accelerator: string, callback: () => void) => {
@@ -67,7 +68,8 @@ export const globalShortcut = {
     return true;
   },
   unregister: (accelerator: string) => {
-    shortcutHandlers.delete(accelerator);
+    // Electron 43's Wayland portal path keeps the old callback registered.
+    if (!shortcutUnregisterLeaks) shortcutHandlers.delete(accelerator);
   },
   unregisterAll: () => {
     shortcutHandlers.clear();
@@ -79,8 +81,12 @@ export const globalShortcut = {
   __failRegistration: (fail: boolean) => {
     shortcutRegistrationFails = fail;
   },
+  __leakUnregister: (leak: boolean) => {
+    shortcutUnregisterLeaks = leak;
+  },
   __reset: () => {
     shortcutHandlers = new Map();
     shortcutRegistrationFails = false;
+    shortcutUnregisterLeaks = false;
   },
 };
