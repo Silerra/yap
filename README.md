@@ -75,6 +75,8 @@ npm run build:native
 npm run dev
 ```
 
+`npm ci` downloads the Electron runtime in its `postinstall` step, so the first install takes longer.
+
 The setup wizard guides you through choosing an engine, connecting Groq or downloading a local model, granting permissions and testing your shortcut. Create your own Groq key at [console.groq.com/keys](https://console.groq.com/keys). Never paste it into a GitHub issue.
 
 ![Yap welcome screen with the Y logo and first-run setup](assets/screenshots/welcome-light.png)
