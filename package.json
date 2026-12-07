@@ -27,6 +27,7 @@
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
+    "postinstall": "install-electron",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

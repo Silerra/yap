@@ -12,6 +12,8 @@ npm run build:native
 npm run dev
 ```
 
+`npm ci` downloads the Electron runtime in its `postinstall` step, so the first install takes longer. Electron 43 no longer ships its own install script; `package.json` runs the `install-electron` binary instead.
+
 The project uses Electron, React and TypeScript. UI text lives in `src/shared/i18n/en.ts` and `src/shared/i18n/de.ts`; update both when a change affects visible text. Support light and dark appearance. Keep API keys in the app's settings rather than source files.
 
 ## Before opening a pull request
