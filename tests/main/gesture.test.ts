@@ -174,5 +174,33 @@ describe('GestureMachine', () => {
       expect(machine.current).toBe('releasing');
       expect(actions).toEqual(['start', 'cancel']);
     });
+
+    it('returns to idle when the start is rejected, so the next press works', () => {
+      let rejectStart = true;
+      let blocked: GestureMachine;
+      blocked = new GestureMachine((action) => {
+        actions.push(action);
+        if (action === 'start' && rejectStart) blocked.reset();
+      }, clock);
+
+      expect(blocked.toggle()).toBe(false);
+      expect(blocked.current).toBe('idle');
+      expect(actions).toEqual(['start']);
+
+      rejectStart = false;
+      expect(blocked.toggle()).toBe(true);
+      expect(blocked.current).toBe('holding');
+      expect(actions).toEqual(['start', 'start']);
+    });
+
+    it('recovers after a toggle recording is reset by a failure or the length limit', () => {
+      expect(machine.toggle()).toBe(true);
+      machine.reset();
+      expect(machine.current).toBe('idle');
+
+      expect(machine.toggle()).toBe(true);
+      expect(machine.current).toBe('holding');
+      expect(actions).toEqual(['start', 'start']);
+    });
   });
 });
