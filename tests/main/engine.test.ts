@@ -198,6 +198,29 @@ describe('DictationEngine', () => {
     expect(commands.map((command) => command.type)).toEqual(['start', 'stop']);
   });
 
+  it('accepts the next toggle after a blocked start', async () => {
+    keyState.set = false;
+    engine.handleHotkey({ type: 'toggle' });
+    await flush();
+    expect(commands).toHaveLength(0);
+
+    keyState.set = true;
+    engine.handleHotkey({ type: 'toggle' });
+    await flush();
+    expect(commands.map((command) => command.type)).toEqual(['start']);
+  });
+
+  it('accepts the next toggle after a recorder failure', async () => {
+    engine.handleHotkey({ type: 'toggle' });
+    await flush();
+    expect(commands.map((command) => command.type)).toEqual(['start']);
+
+    engine.handleRecorderEvent({ type: 'failed', sessionId: 1, message: 'No microphone was found.' });
+    engine.handleHotkey({ type: 'toggle' });
+    await flush();
+    expect(commands.filter((command) => command.type === 'start')).toHaveLength(2);
+  });
+
   it('pastes the polished text and restores the clipboard when copying is off', async () => {
     await hold(1_200);
     await waitFor(() => pasted.length === 1);
