@@ -35,10 +35,10 @@
     "build:native": "node scripts/build-helper-platform.js",
     "install:dev-desktop": "node scripts/install-dev-desktop.js",
     "test:helper": "node scripts/helper-smoke-test.mjs",
-    "package": "npm run build && npm run build:native && electron-builder",
+    "package": "npm run build && npm run build:native -- --allow-missing && electron-builder",
     "release:mac": "node scripts/release-mac.mjs",
-    "package:mac": "npm run build && npm run build:native && electron-builder --mac",
-    "package:win": "npm run build && npm run build:native && electron-builder --win"
+    "package:mac": "npm run build && npm run build:native -- --allow-missing && electron-builder --mac",
+    "package:win": "npm run build && npm run build:native -- --allow-missing && electron-builder --win"
   },
   "build": {
     "appId": "ai.yap.desktop",

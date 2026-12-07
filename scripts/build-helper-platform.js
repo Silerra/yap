@@ -49,7 +49,15 @@ if (process.platform === 'darwin') {
 } else if (process.platform === 'win32') {
   buildWindows();
 } else {
-  console.error(`[build] No native helper for ${process.platform}.`);
-  console.error('[build] On Linux the dictation key is a desktop global shortcut; there is no helper binary to build.');
-  process.exitCode = 1;
+  const explanation = '[build] On Linux the dictation key is a desktop global shortcut; there is no helper binary to build.';
+  // Packaging must still succeed on Linux. Running the script on its own
+  // reports the missing helper as an error so nobody expects a binary.
+  if (process.argv.includes('--allow-missing')) {
+    console.log(`[build] No native helper for ${process.platform}; skipping.`);
+    console.log(explanation);
+  } else {
+    console.error(`[build] No native helper for ${process.platform}.`);
+    console.error(explanation);
+    process.exitCode = 1;
+  }
 }
