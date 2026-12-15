@@ -164,8 +164,9 @@ contact the update feed. A signed build without a notarization ticket is not a
 completed public macOS release.
 
 The ONNX runtime is pinned to 1.23.2 because 1.24.3 omits Intel macOS binaries.
-The local macOS build also installs the matching Sharp optional packages for
-both architectures. Package validation (`scripts/after-pack.cjs`) rejects
+The local macOS build also prepares the locked Sharp, Koffi and transcribe.cpp
+packages for both architectures. Package validation (`scripts/after-pack.cjs`)
+checks the CPU architecture of unpacked native speech modules and rejects
 unexpected archive files on both macOS and Windows and verifies required
 unpacked Windows binaries before NSIS packaging.
 

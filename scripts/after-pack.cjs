@@ -157,6 +157,18 @@ exports.default = async function afterPack(context) {
 
   const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
   assertCleanArchive(path.join(appPath, 'Contents', 'Resources', 'app.asar'));
+  const arch = require('builder-util').Arch[context.arch];
+  if (!['arm64', 'x64'].includes(arch)) throw new Error(`Unsupported Mac architecture: ${arch}`);
+  const modules = path.join(appPath, 'Contents', 'Resources', 'app.asar.unpacked', 'node_modules');
+  const provider = arch === 'arm64' ? 'darwin-arm64-metal' : 'darwin-x64-cpu';
+  const nativeArch = arch === 'arm64' ? 'arm64' : 'x86_64';
+  for (const file of [
+    path.join(modules, '@transcribe-cpp', provider, 'libtranscribe.dylib'),
+    path.join(modules, '@koromix', `koffi-darwin-${arch}`, `darwin_${arch}`, 'koffi.node'),
+    path.join(modules, 'onnxruntime-node', 'bin/napi-v6/darwin', arch, 'onnxruntime_binding.node'),
+  ]) {
+    execFileSync('lipo', [file, '-verify_arch', nativeArch]);
+  }
   const entitlements = path.resolve(__dirname, '..', 'build', 'entitlements.mac.plist');
   const identity = chooseIdentity();
   console.log(`[afterPack] signing with ${identity.name === '-' ? 'an ad-hoc signature' : `"${identity.name}"`}`);
