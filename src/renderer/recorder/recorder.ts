@@ -1,5 +1,5 @@
 import { en, type Messages } from '../../shared/i18n/en';
-import { encodeWav, mergeChunks, peakWindowRms, resample, TARGET_SAMPLE_RATE } from './wav';
+import { encodeWav, IncrementalWav, mergeChunks, peakWindowRms, resample, TARGET_SAMPLE_RATE } from './wav';
 
 /* Runs on the audio thread. Collects samples into small blocks and hands
    them to the page; with no outputs the node needs no connection to the
@@ -160,6 +160,7 @@ export class AudioRecorder {
   private mediaRecorder: MediaRecorder | null = null;
   private opusChunks: Blob[] = [];
   private chunks: Float32Array[] = [];
+  private localWav: IncrementalWav | null = null;
   private sampleRate = TARGET_SAMPLE_RATE;
   private starting: Promise<void> | null = null;
   private released = false;
@@ -188,6 +189,7 @@ export class AudioRecorder {
     const context = this.createContext();
     this.context = context;
     this.sampleRate = context.sampleRate;
+    if (!encodeOpus && this.sampleRate === TARGET_SAMPLE_RATE) this.localWav = new IncrementalWav();
 
     try {
       // Device lookup, module load and the microphone open all overlap.
@@ -208,7 +210,8 @@ export class AudioRecorder {
       });
       node.port.onmessage = (event: MessageEvent<{ type: string; samples?: Float32Array }>) => {
         if (event.data.type === 'samples' && event.data.samples) {
-          this.chunks.push(event.data.samples);
+          if (this.localWav) this.localWav.append(event.data.samples);
+          else this.chunks.push(event.data.samples);
           this.reportLevel(event.data.samples);
         }
       };
@@ -330,8 +333,11 @@ export class AudioRecorder {
     const sampleRate = this.sampleRate;
     const chunks = this.chunks;
     this.chunks = [];
+    const localWav = this.localWav;
+    this.localWav = null;
     await this.release();
 
+    if (localWav) return { ...localWav.finish(), opus: null };
     const samples = resample(mergeChunks(chunks), sampleRate, TARGET_SAMPLE_RATE);
     const opus = opusBlob ? await opusBlob.arrayBuffer() : null;
 
@@ -345,6 +351,7 @@ export class AudioRecorder {
 
   /** Drops the recording without producing anything. */
   async cancel(): Promise<void> {
+    this.localWav = null;
     this.chunks = [];
     this.opusChunks = [];
     await this.release();

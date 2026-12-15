@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AudioRecorder } from '../../src/renderer/recorder/recorder';
-import { encodeWav, peakWindowRms, resample } from '../../src/renderer/recorder/wav';
+import { encodeWav, IncrementalWav, peakWindowRms, resample } from '../../src/renderer/recorder/wav';
 
 class FakeTrack {
   stopCalls = 0;
@@ -129,6 +129,19 @@ afterEach(() => {
 });
 
 describe('wav helpers', () => {
+  it('keeps PCM bytes and peak RMS identical across blocks, buffer growth and partial windows', () => {
+    for (const length of [0, 1, 799, 800, 801, 1024, 16000, 97403]) {
+      const samples = Float32Array.from({ length }, (_, i) => 1.1 * Math.sin(i / 31000) - 0.1);
+      if (length > 2) samples.set([-1.2, 1.2, 0.123456]);
+      const wav = new IncrementalWav();
+      for (let i = 0; i < length; i += 1024) wav.append(samples.subarray(i, i + 1024));
+      const result = wav.finish();
+      expect(Buffer.from(result.wav).equals(Buffer.from(encodeWav(samples)))).toBe(true);
+      expect(result.peakRms).toBe(peakWindowRms(samples));
+      expect(result.durationMs).toBe(Math.round(length / 16));
+    }
+  });
+
   it('writes a mono 16 kHz PCM header', () => {
     const view = new DataView(encodeWav(new Float32Array(16_000), 16_000));
     expect(view.byteLength).toBe(44 + 32_000);
@@ -176,6 +189,18 @@ describe('AudioRecorder', () => {
     await recorder.start(false);
     feed(0.1);
     expect((await recorder.stop()).opus).toBeNull();
+  });
+
+  it('preserves the final partial worklet block in the local WAV', async () => {
+    const recorder = new AudioRecorder();
+    await recorder.start(false);
+    feed(0.1, 1024);
+    feed(-0.49, 509);
+    const samples = new Float32Array(1533).fill(0.1).fill(-0.49, 1024);
+    const result = await recorder.stop();
+    expect(Buffer.from(result.wav).equals(Buffer.from(encodeWav(samples)))).toBe(true);
+    expect(result.peakRms).toBe(peakWindowRms(samples));
+    expect(result.durationMs).toBe(96);
   });
 
   it('releases the microphone when cancelled', async () => {

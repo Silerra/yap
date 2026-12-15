@@ -62,12 +62,7 @@ export function peakWindowRms(samples: Float32Array, sampleRate: number = TARGET
   return peak;
 }
 
-/** Mono 16-bit PCM WAV. */
-export function encodeWav(samples: Float32Array, sampleRate: number = TARGET_SAMPLE_RATE): ArrayBuffer {
-  const dataLength = samples.length * 2;
-  const buffer = new ArrayBuffer(44 + dataLength);
-  const view = new DataView(buffer);
-
+function writeHeader(view: DataView, dataLength: number, sampleRate: number): void {
   const writeTag = (offset: number, tag: string) => {
     for (let index = 0; index < tag.length; index += 1) view.setUint8(offset + index, tag.charCodeAt(index));
   };
@@ -85,11 +80,60 @@ export function encodeWav(samples: Float32Array, sampleRate: number = TARGET_SAM
   view.setUint16(34, 16, true);
   writeTag(36, 'data');
   view.setUint32(40, dataLength, true);
+}
 
+function pcm16(value: number): number {
+  const sample = Math.max(-1, Math.min(1, value));
+  return sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+}
+
+/** Mono 16-bit PCM WAV. */
+export function encodeWav(samples: Float32Array, sampleRate: number = TARGET_SAMPLE_RATE): ArrayBuffer {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  writeHeader(view, samples.length * 2, sampleRate);
   for (let index = 0, offset = 44; index < samples.length; index += 1, offset += 2) {
-    const sample = Math.max(-1, Math.min(1, samples[index]));
-    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    view.setInt16(offset, pcm16(samples[index]), true);
   }
 
   return buffer;
+}
+
+/** Process native-rate blocks as they arrive, preserving RMS windows across block boundaries. */
+export class IncrementalWav {
+  private view = new DataView(new ArrayBuffer(44 + 2 * TARGET_SAMPLE_RATE));
+  private offset = 44;
+  private sum = 0;
+  private count = 0;
+  private peak = 0;
+
+  append(samples: Float32Array): void {
+    const required = this.offset + 2 * samples.length;
+    if (required > this.view.byteLength) {
+      const buffer = new ArrayBuffer(Math.max(required, this.view.byteLength * 2));
+      new Uint8Array(buffer).set(new Uint8Array(this.view.buffer, 0, this.offset));
+      this.view = new DataView(buffer);
+    }
+    for (let i = 0; i < samples.length; i++) {
+      const value = samples[i];
+      this.view.setInt16(this.offset, pcm16(value), true);
+      this.offset += 2;
+      this.sum += value * value;
+      if (++this.count === TARGET_SAMPLE_RATE * 0.05) {
+        this.peak = Math.max(this.peak, Math.sqrt(this.sum / this.count));
+        this.sum = 0;
+        this.count = 0;
+      }
+    }
+  }
+
+  finish(): { wav: ArrayBuffer; peakRms: number; durationMs: number } {
+    const bytes = this.offset - 44;
+    writeHeader(this.view, bytes, TARGET_SAMPLE_RATE);
+    return {
+      wav: this.view.buffer.slice(0, this.offset),
+      peakRms: this.count ? Math.max(this.peak, Math.sqrt(this.sum / this.count)) : this.peak,
+      durationMs: Math.round((bytes / 2 / TARGET_SAMPLE_RATE) * 1000),
+    };
+  }
 }
