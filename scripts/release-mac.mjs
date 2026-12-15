@@ -5,12 +5,11 @@ import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { buildBlockMap } from 'app-builder-lib/out/targets/blockmap/blockmap.js';
+import yaml from 'js-yaml';
 import { notarize } from './notarize.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const require = createRequire(import.meta.url);
-const yaml = require('js-yaml');
 const execute = promisify(execFile);
 const profileIndex = process.argv.indexOf('--profile');
 const profile = profileIndex >= 0 ? process.argv[profileIndex + 1] : process.env.YAP_NOTARY_PROFILE;
@@ -43,7 +42,7 @@ for (const arch of ['arm64', 'x64']) {
   await notarize(image, profile, path.join(root, 'work', 'notarization'));
   await execute('xcrun', ['stapler', 'staple', image]);
   await execute('xcrun', ['stapler', 'validate', image]);
-  await execute(require('app-builder-bin').appBuilderPath, ['blockmap', '--input', image, '--output', `${image}.blockmap`]);
+  await buildBlockMap(image, 'gzip', `${image}.blockmap`);
   await execute('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose=2', image]);
 }
 // Stapling changes DMG bytes. Recompute its manifest hash only after stapling.
