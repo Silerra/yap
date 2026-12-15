@@ -2,7 +2,7 @@ import type { AppState, CloudTranscriptionModel, TranscriptionMode, UpdateSettin
 import { CLOUD_MODELS, DEFAULT_REWRITE_MODEL, findRewriteModel, LANGUAGES, REWRITE_MODELS } from '../../shared/models';
 import { GroqKeyField } from '../components/GroqKeyField';
 import { Icon } from '../components/Icon';
-import { LocalModelPicker } from '../components/LocalModelPicker';
+import { LanguageRecommendedModels, LocalModelPicker } from '../components/LocalModelPicker';
 import { Button, Card, Field, Notice, Segmented } from '../components/ui';
 import type { Page } from '../App';
 import { useT } from '../lib/i18n';
@@ -94,6 +94,10 @@ export function EnginePage({
             ))}
           </select>
         </Field>
+
+        {settings.transcriptionMode === 'local' && (
+          <LanguageRecommendedModels state={state} onState={onState} />
+        )}
       </Card>
 
       <Card title={t.engine.polishingTitle} description={t.engine.polishingDescription}>

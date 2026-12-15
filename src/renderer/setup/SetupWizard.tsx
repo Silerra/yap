@@ -99,7 +99,7 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
             ) : (
               <>
                 <p className="setup-lead">{t.setup.localLead}</p>
-                <LocalModelPicker state={state} onState={onState} />
+                <LocalModelPicker state={state} onState={onState} allowCustom={false} includeLanguageRecommended />
               </>
             )}
             <SetupNav onBack={back}>
