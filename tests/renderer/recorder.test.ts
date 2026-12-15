@@ -210,6 +210,23 @@ describe('AudioRecorder', () => {
     expect(everyTrackStopped()).toBe(true);
   });
 
+  it('keeps resampling across worklet boundaries when 16 kHz is unavailable', async () => {
+    vi.stubGlobal('AudioContext', class extends FakeAudioContext {
+      constructor(options?: { sampleRate?: number }) {
+        if (options?.sampleRate) throw new Error('Unsupported rate');
+        super();
+      }
+    });
+    const recorder = new AudioRecorder();
+    await recorder.start(false);
+    feed(0.27, 1024);
+    feed(-0.54, 1024);
+    const samples = resample(new Float32Array(2048).fill(0.27).fill(-0.54, 1024), 48_000);
+    const result = await recorder.stop();
+    expect(Buffer.from(result.wav).equals(Buffer.from(encodeWav(samples)))).toBe(true);
+    expect(result.peakRms).toBe(peakWindowRms(samples));
+  });
+
   it('releases a stream that finished opening after a cancel', async () => {
     let resolveStream!: (stream: FakeStream) => void;
     getUserMedia.mockImplementationOnce(
