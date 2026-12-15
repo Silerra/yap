@@ -81,6 +81,7 @@ jobs:
   build-windows:
     name: Build Windows
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -97,8 +98,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Type check
-        run: npx tsc --noEmit
+      - name: Type check and test
+        run: |
+          npm run typecheck
+          npm test
 
       - name: Build app
         run: npm run build
@@ -107,53 +110,141 @@ jobs:
         run: npm run build:native
 
       - name: Package
-        run: npx electron-builder --win --publish never
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Verify Windows release artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $expected = @(
+            "release/Yap-$version-setup.exe",
+            "release/Yap-$version-setup.exe.blockmap",
+            "release/Yap-$version-win.zip",
+            "release/latest.yml"
+          )
+          foreach ($file in $expected) {
+            if (-not (Test-Path -LiteralPath $file)) {
+              throw "Missing expected Windows artifact: $file"
+            }
+            $item = Get-Item -LiteralPath $file
+            $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host ("{0}  {1}  ({2:N0} bytes)" -f $hash, $item.Name, $item.Length)
+          }
+          $latestYml = Get-Content -Raw release/latest.yml
+          if ($latestYml -notmatch [regex]::Escape("Yap-$version-setup.exe")) {
+            throw "release/latest.yml does not reference Yap-$version-setup.exe"
+          }
+
+      - name: Smoke test installed Windows package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $installer = (Resolve-Path "release/Yap-$version-setup.exe").Path
+          $installDir = Join-Path $env:RUNNER_TEMP "yap-install-smoke"
+          if (Test-Path -LiteralPath $installDir) {
+            Remove-Item -LiteralPath $installDir -Recurse -Force
+          }
+
+          try {
+            Write-Host "Silently installing $installer into $installDir"
+            $installProc = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
+            if ($installProc.ExitCode -ne 0) {
+              throw "Silent NSIS install failed with exit code $($installProc.ExitCode)"
+            }
+
+            $requiredPaths = @(
+              "Yap.exe",
+              "Uninstall Yap.exe",
+              "resources\app.asar",
+              "resources\native\yap-helper.exe",
+              "resources\icons\appIcon.png",
+              "resources\app.asar.unpacked\node_modules\@transcribe-cpp\win32-x64-cpu-vulkan\transcribe.dll",
+              "resources\app.asar.unpacked\node_modules\@transcribe-cpp\win32-x64-cpu-vulkan\contract.json",
+              "resources\app.asar.unpacked\node_modules\@koromix\koffi-win32-x64\win32_x64\koffi.node",
+              "resources\app.asar.unpacked\node_modules\onnxruntime-node\bin\napi-v6\win32\x64\onnxruntime_binding.node",
+              "resources\app.asar.unpacked\node_modules\onnxruntime-node\bin\napi-v6\win32\x64\onnxruntime.dll"
+            )
+            foreach ($rel in $requiredPaths) {
+              $full = Join-Path $installDir $rel
+              if (-not (Test-Path -LiteralPath $full)) {
+                throw "Missing installed file: $full"
+              }
+            }
+
+            $arm64Onnx = Join-Path $installDir "resources\app.asar.unpacked\node_modules\onnxruntime-node\bin\napi-v6\win32\arm64"
+            if (Test-Path -LiteralPath $arm64Onnx) {
+              throw "Unexpected win32/arm64 onnxruntime directory in installed x64 app: $arm64Onnx"
+            }
+
+            Write-Host "Loading packaged native modules with installed Yap.exe (ELECTRON_RUN_AS_NODE=1)"
+            $env:ELECTRON_RUN_AS_NODE = '1'
+            try {
+              & (Join-Path $installDir "Yap.exe") (Resolve-Path "scripts/verify-windows-runtime.cjs").Path $installDir
+              if ($LASTEXITCODE -ne 0) {
+                throw "Packaged runtime smoke test failed with exit code $LASTEXITCODE"
+              }
+            } finally {
+              Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+            }
+
+            Write-Host "Silently uninstalling from $installDir"
+            $uninstaller = Join-Path $installDir "Uninstall Yap.exe"
+            $uninstallProc = Start-Process -FilePath $uninstaller -ArgumentList "/S" -Wait -PassThru
+            if ($uninstallProc.ExitCode -ne 0) {
+              throw "Silent NSIS uninstall failed with exit code $($uninstallProc.ExitCode)"
+            }
+
+            # NSIS copies its uninstaller to %TEMP% and runs asynchronously; wait for Yap.exe removal.
+            $deadline = (Get-Date).AddSeconds(30)
+            while ((Test-Path -LiteralPath (Join-Path $installDir "Yap.exe")) -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Milliseconds 500
+            }
+            if (Test-Path -LiteralPath (Join-Path $installDir "Yap.exe")) {
+              throw "Yap.exe still exists after silent uninstall"
+            }
+            if (Test-Path -LiteralPath (Join-Path $installDir "resources\app.asar")) {
+              throw "resources\app.asar still exists after silent uninstall"
+            }
+            Write-Host "ok   silent uninstall removed Yap.exe and resources\app.asar"
+          } finally {
+            if (Test-Path -LiteralPath $installDir) {
+              Remove-Item -LiteralPath $installDir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: windows-build
           path: |
-            release/*.exe
-            release/*.zip
+            release/Yap-*-setup.exe
+            release/Yap-*-setup.exe.blockmap
+            release/Yap-*-win.zip
             release/latest.yml
-            release/*.blockmap
           if-no-files-found: error
           retention-days: 30
 
   release:
-    name: Create Release
+    name: Attach Windows Release Assets
     needs: [verify-macos, build-windows]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Download all artifacts
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: windows-build
+          path: release
 
-      - name: Flatten artifacts
-        run: |
-          mkdir -p release
-          find artifacts -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.yml' -o -name '*.blockmap' \) -exec mv {} release/ \;
-          ls -la release/
+      - name: List Windows artifacts
+        run: ls -la release/
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          generate_release_notes: true
-          tag_name: ${{ github.ref_name }}
-          body: |
-            ## Downloads
-
-            **Windows:** install the NSIS installer below; updates land automatically on future releases.
-
-            **macOS:** a signed build is uploaded manually after each release. If you do not see a `.dmg` asset yet, check back shortly or open the issue tracker.
-          files: |
-            release/*.exe
-            release/*.zip
-            release/latest.yml
-            release/*.blockmap
+      - name: Stage or update GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/attach-windows-release.sh "${{ github.ref_name }}" release --create-draft
