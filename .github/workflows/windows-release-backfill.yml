@@ -137,9 +137,12 @@ jobs:
 
             $env:ELECTRON_RUN_AS_NODE = '1'
             try {
-              & (Join-Path $installDir "Yap.exe") (Resolve-Path ".ci-tools/scripts/verify-windows-runtime.cjs").Path $installDir
-              if ($LASTEXITCODE -ne 0) {
-                throw "Packaged runtime smoke test failed with exit code $LASTEXITCODE"
+              # Electron is a GUI executable. Wait for it before the cleanup block removes the app.
+              $script = (Resolve-Path ".ci-tools/scripts/verify-windows-runtime.cjs").Path
+              $arguments = '"{0}" "{1}"' -f $script, $installDir
+              $probe = Start-Process -FilePath (Join-Path $installDir "Yap.exe") -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+              if ($probe.ExitCode -ne 0) {
+                throw "Packaged runtime smoke test failed with exit code $($probe.ExitCode)"
               }
             } finally {
               Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
