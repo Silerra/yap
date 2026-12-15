@@ -440,10 +440,14 @@ describe('DictationEngine', () => {
   it('speaks German when the UI is German', async () => {
     setLocale('de');
     try {
+      // Exercise both key labels independently of the host platform's default shortcut.
+      settings = { ...settings, hotkey: { keyCode: 63, modifiers: 0, label: 'Fn' } };
       engine.refreshStatus();
       expect(statuses.at(-1)).toMatchObject({ phase: 'idle', title: 'Bereit', detail: 'Halte Fn gedrückt, um zu diktieren.' });
 
       settings = { ...settings, hotkey: { keyCode: 61, modifiers: 0, label: 'Right Option (⌥)' } };
+      engine.refreshStatus();
+      expect(statuses.at(-1)).toMatchObject({ phase: 'idle', title: 'Bereit', detail: 'Halte Rechte Wahltaste (⌥) gedrückt, um zu diktieren.' });
       engine.handleHotkey({ type: 'down' });
       await flush();
       expect(statuses.at(-1)).toMatchObject({ title: 'Hört zu', detail: 'Lass Rechte Wahltaste (⌥) los, um zu beenden.' });
