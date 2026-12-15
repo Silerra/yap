@@ -59,9 +59,17 @@ Groq controls its [free-tier limits](https://console.groq.com/docs/rate-limits),
 
 ## Get started
 
-The first notarized release is being prepared. Installers for Apple Silicon Macs, Intel Macs and Windows will appear on [GitHub Releases](https://github.com/nicremo/yap/releases) once Apple's checks and the update assets are verified. You can already run Yap from source using the instructions below.
+Download the latest release from [GitHub Releases](https://github.com/nicremo/yap/releases/latest):
 
-Groq mode uses your own API key. Local transcription needs an initial model download. The app itself is free.
+| Platform | Installer | Notes |
+| --- | --- | --- |
+| macOS (Apple Silicon) | `Yap-<version>-arm64.dmg` | Signed and Apple notarized; automatic updates enabled |
+| macOS (Intel) | `Yap-<version>-x64.dmg` | Signed and Apple notarized; automatic updates enabled |
+| Windows (x64) | `Yap-<version>-setup.exe` (or `Yap-<version>-win.zip`) | Per-user NSIS installer with Desktop/Start Menu shortcuts and automatic updates |
+
+On Windows, the installer is currently unsigned, so Windows SmartScreen may ask for confirmation (**More info -> Run anyway**). Cloud transcription (Groq) and local Whisper models work immediately; local GGUF models (Parakeet, Cohere) require the Microsoft Visual C++ 2015-2022 Redistributable (x64) version 14.40 or newer (the installer checks for it and offers to open Microsoft's download page if needed).
+
+Groq mode uses your own API key. Local transcription needs an initial model download. The app itself is free. You can also run Yap from source using the instructions below.
 
 ### Run from source
 
@@ -89,19 +97,25 @@ npm run build
 npx electron-builder --mac --publish never
 ```
 
-On Windows, run the equivalent in a Developer Command Prompt:
+On Windows (PowerShell, with Node.js 22+ and Visual Studio Build Tools with the C++ workload; no administrator rights required):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1
+```
+
+Or run the steps manually in a Developer Command Prompt:
 
 ```bash
 npm run build:native
 npm run build
-npx electron-builder --win --publish never
+npx electron-builder --win --x64 --publish never
 ```
 
-The app and installers are written to `release/`. On macOS, the app is normally `release/mac-arm64/Yap.app` on Apple Silicon or `release/mac/Yap.app` on Intel. You can copy that `.app` into `/Applications`.
+The app and installers are written to `release/`. On macOS, the app is normally `release/mac-arm64/Yap.app` on Apple Silicon or `release/mac/Yap.app` on Intel. On Windows, the installer is `release/Yap-<version>-setup.exe` alongside `release/Yap-<version>-win.zip`, `release/Yap-<version>-setup.exe.blockmap`, and `release/latest.yml`.
 
 The macOS helper is built for both arm64 and x86_64. Electron packages the app for the build machine's architecture unless you request another architecture. A Developer ID certificate is selected automatically when available; `YAP_SIGN_IDENTITY` can choose an identity explicitly. See [development and signing](CONTRIBUTING.md#packaging-and-signing).
 
-**macOS builds are not currently notarized by Apple.** A valid code signature and notarization are separate things. Review [Apple's guidance on opening apps](https://support.apple.com/en-us/102445) if macOS blocks a downloaded build.
+**Local macOS builds from `electron-builder --mac` are not notarized by Apple.** Public releases use `npm run release:mac` for Apple notarization (see [the release guide](docs/RELEASING.md)). A valid code signature and notarization are separate things. Review [Apple's guidance on opening apps](https://support.apple.com/en-us/102445) if macOS blocks a locally built app.
 
 ## Fast by design
 
