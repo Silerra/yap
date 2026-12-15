@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Yap is a free, open source alternative to Wispr Flow and other desktop dictation apps.</strong><br />
   Hold a key, speak naturally, and let your words land where your cursor is.<br />
-  Fast Groq APIs when you want speed. Local Whisper when you want offline transcription.
+  Fast Groq APIs when you want speed. Local Whisper, Parakeet and Cohere models when you want offline transcription.
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ Dictation should be something you can use, inspect and make your own.
 - **Free and open source.** MIT licensed. No Yap subscription, paid feature gate or Yap account.
 - **Type with your voice across apps.** Hold your shortcut to talk and release to paste. Double tap for hands-free dictation.
 - **Fast cloud transcription.** Groq runs Whisper Large v3 or Large v3 Turbo, with optional text cleanup through its language models.
-- **An offline option.** Run Whisper Base or Small on your own computer after the initial model download. Leave cloud polishing off to keep dictation local.
+- **An offline option.** Run local Whisper (ONNX), Parakeet primeLine (German GGUF) or Cohere Transcribe 2 (GGUF) models on your own computer after downloading or importing a model file. Leave cloud polishing off to keep dictation local.
 - **Your words, your style.** Conversation and coding styles, custom instructions, a personal dictionary, corrections and per-app rules.
 - **A clipboard that stays yours.** Automatic paste restores the previous clipboard by default. Keep dictated text on it only when you choose to.
 - **English and German interface.** Light, dark and system appearance. Dictation language is configured separately from the interface.
@@ -52,7 +52,7 @@ Yap is an independent project. It is not affiliated with Wispr Flow, Superwhispe
 | Mode | What you need | Cost and data flow |
 | --- | --- | --- |
 | Groq cloud | Your own Groq account and API key | Can run on Groq's free tier within its limits. Audio is sent directly to Groq. Paid API plans can incur charges. |
-| Local Whisper | Download a Base or Small model once | No API bill for transcription. Runs on your computer after the model download. |
+| Local models | Download a catalog model once, or import a local `.gguf` speech model | No API bill for transcription. Downloads come from Hugging Face (or your own HTTPS URL); inference runs offline in your storage folder. |
 | Optional cloud polishing | Your Groq key | Sends the transcript and style instructions to Groq, including when enabled alongside local transcription. |
 
 Groq controls its [free-tier limits](https://console.groq.com/docs/rate-limits), model availability and [speech-to-text pricing](https://console.groq.com/docs/speech-to-text). Those can change. Yap does not promise unlimited third-party API usage.
@@ -140,7 +140,7 @@ Latency depends on the recording length, selected models, network, service load 
 | Per-app rules | Selects style and cleanup level for individual apps |
 | History | Keeps recent dictations locally, with copy and retry actions |
 | Copy last shortcut | Copies the latest result without opening Yap |
-| Local models | Whisper Base or Small through Transformers.js |
+| Local models | Whisper (Transformers.js/ONNX), Parakeet and Cohere Transcribe 2 (GGUF via `transcribe-cpp`), plus custom `.gguf` import |
 | Appearance | English/German UI, light/dark/system theme |
 
 <details>
