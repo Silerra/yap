@@ -8,7 +8,7 @@ import type {
 import { buildDictionaryContext, buildWhisperPrompt } from '../dictionary';
 import { GroqError, transcribeWithGroq } from '../groq';
 import { t } from '../i18n';
-import { transcribeLocally } from '../local-whisper';
+import { getDefaultLocalEngineRegistry, type LocalEngineRegistry } from '../local-engines/registry';
 import { rewriteText } from '../rewrite';
 import { getGroqApiKey } from '../secrets';
 import { getStoragePaths } from '../storage';
@@ -79,13 +79,15 @@ export async function transcribe(
   audio: AudioInput,
   dictionary: DictionaryEntry[],
   corrections: CorrectionEntry[],
-  options: { expectSpeech?: boolean } = {},
+  options: { expectSpeech?: boolean; localRegistry?: LocalEngineRegistry } = {},
 ): Promise<TranscriptionOutcome> {
   if (settings.transcriptionMode === 'local') {
-    const text = await transcribeLocally({
+    const registry = options.localRegistry ?? getDefaultLocalEngineRegistry();
+    const text = await registry.transcribe({
       wav: audio.wav,
       modelsDirectory: getStoragePaths(settings).models,
-      model: settings.localModel,
+      modelId: settings.localModel,
+      customModels: settings.customLocalModels,
       language: settings.language,
     });
     return { text, source: 'local', uploadBytes: null };

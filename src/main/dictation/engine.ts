@@ -11,6 +11,7 @@ import type {
   DictationMetrics,
   FocusInfo,
   HistoryEntry,
+  LocalModelStatus,
   PermissionsState,
   RecordedAudio,
   RecorderEvent,
@@ -40,6 +41,7 @@ export interface EngineHost {
   getPermissions(): PermissionsState;
   requestMicrophone(): void;
   isLocalModelReady(): boolean;
+  getLocalModelStatus?(): LocalModelStatus;
   /** The renderer that owns the microphone, created on demand. */
   getRecorder(): Promise<WebContents | null>;
   setStatus(status: AppStatus): void;
@@ -194,6 +196,21 @@ export class DictationEngine {
       return { title: status.groqKeyMissing, detail: status.groqKeyMissingDetail, openApp: true };
     }
     if (settings.transcriptionMode === 'local' && !this.host.isLocalModelReady()) {
+      const modelStatus = this.host.getLocalModelStatus?.();
+      if (modelStatus === 'runtime-unavailable') {
+        return {
+          title: status.localRuntimeUnavailable,
+          detail: status.localRuntimeUnavailableDetail,
+          openApp: true,
+        };
+      }
+      if (modelStatus === 'corrupted') {
+        return {
+          title: status.localModelCorrupted,
+          detail: status.localModelCorruptedDetail,
+          openApp: true,
+        };
+      }
       return { title: status.localModelMissing, detail: status.localModelMissingDetail, openApp: true };
     }
     return null;

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, nativeTheme, Notification, Tray, nativeImage, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, Notification, Tray, nativeImage, shell } from 'electron';
 import log from 'electron-log/main.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,7 +83,9 @@ function engineState(): AppState['engine'] {
   return {
     groqKeySet: settings ? isGroqKeySet(settings) : false,
     localModelReady: localModel.isReady,
+    localModelStatus: localModel.activeModelStatus,
     localModelDownload: localModel.currentDownload,
+    localModels: localModel.modelEntries,
     rewriteModelIds: offeredRewriteModelIds(),
   };
 }
@@ -467,6 +469,7 @@ const engine = new DictationEngine(
       void permissions.request('microphone').then((state) => patch({ permissions: state }));
     },
     isLocalModelReady: () => localModel.isReady,
+    getLocalModelStatus: () => localModel.activeModelStatus,
     getRecorder: async () => (await ensureOverlayWindow())?.webContents ?? null,
     setStatus,
     broadcastHistory: (history) => patch({ history }),
@@ -545,7 +548,8 @@ async function updateSettings(updates: UpdateSettingsInput): Promise<AppState> {
   if (
     previous.storageDirectory !== settings.storageDirectory ||
     previous.localModel !== settings.localModel ||
-    previous.transcriptionMode !== settings.transcriptionMode
+    previous.transcriptionMode !== settings.transcriptionMode ||
+    previous.customLocalModels.length !== settings.customLocalModels.length
   ) {
     await localModel.refresh();
     localModel.warmUp();
@@ -653,13 +657,53 @@ async function bootstrap(): Promise<void> {
     clearGroqKey: async () => {
       settings = withGroqKey(settings, '');
       await saveSettings(settings);
+      engine.refreshStatus();
       patch({ engine: engineState() });
       return getState();
     },
-    downloadLocalModel: async () => {
-      await localModel.downloadSelected();
+    downloadLocalModel: async (modelId) => {
+      await localModel.downloadModel(modelId);
       localModel.warmUp();
       return getState();
+    },
+    cancelLocalModelDownload: async () => {
+      localModel.cancelDownload();
+      await localModel.refresh();
+      return getState();
+    },
+    deleteLocalModel: async (modelId) => {
+      const { removedCustom, fallbackModelId } = await localModel.deleteModel(modelId);
+      if (removedCustom || fallbackModelId) {
+        const nextCustom = removedCustom
+          ? settings.customLocalModels.filter((entry) => entry.id !== modelId)
+          : settings.customLocalModels;
+        return updateSettings({
+          customLocalModels: nextCustom,
+          ...(fallbackModelId ? { localModel: fallbackModelId } : {}),
+        });
+      }
+      engine.refreshStatus();
+      patch({ engine: engineState() });
+      return getState();
+    },
+    importLocalModelFile: async () => {
+      const selection = await dialog.showOpenDialog({
+        title: t().dialogs.chooseLocalModel,
+        properties: ['openFile'],
+        filters: [{ name: 'GGUF', extensions: ['gguf'] }],
+      });
+      if (selection.canceled || selection.filePaths.length === 0) {
+        return getState();
+      }
+      const entry = await localModel.importLocalFile(selection.filePaths[0]);
+      const nextCustom = [...settings.customLocalModels.filter((item) => item.id !== entry.id), entry];
+      return updateSettings({ customLocalModels: nextCustom, localModel: entry.id });
+    },
+    addRemoteLocalModel: async (input) => {
+      const entry = localModel.createRemoteModelEntry(input);
+      const nextCustom = [...settings.customLocalModels.filter((item) => item.id !== entry.id), entry];
+      const state = await updateSettings({ customLocalModels: nextCustom, localModel: entry.id });
+      return { state, modelId: entry.id };
     },
     requestPermission: async (kind) => {
       watchForGrant();
@@ -759,6 +803,7 @@ async function shutdown(): Promise<void> {
   modelCheckTimer = null;
   disposeAutoUpdater();
   releaseShortcuts();
+  await localModel.dispose().catch(() => undefined);
   bridge.dispose();
   await flushHistory().catch(() => undefined);
   await flushJsonWrites();

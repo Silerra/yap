@@ -41,7 +41,7 @@ describe('migrateSettings', () => {
   it('keeps the Groq key and the user choices from a version one file', () => {
     const migrated = migrateSettings(versionOne, defaults);
 
-    expect(migrated.settingsVersion).toBe(2);
+    expect(migrated.settingsVersion).toBe(3);
     expect(migrated.groqApiKeyEncrypted).toBe('groq-cipher');
     expect(migrated.transcriptionMode).toBe('cloud');
     expect(migrated.cloudModel).toBe('whisper-large-v3-turbo');
@@ -174,5 +174,51 @@ describe('uiLanguage', () => {
 
   it('ignores a language Yap does not speak', () => {
     expect(migrateSettings({ ...defaults, uiLanguage: 'fr' }, defaults).uiLanguage).toBe('system');
+  });
+});
+
+describe('local models migration', () => {
+  it('keeps an existing v2 Whisper selection untouched', () => {
+    const migrated = migrateSettings({ settingsVersion: 2, localModel: 'onnx-community/whisper-small' }, defaults);
+    expect(migrated.settingsVersion).toBe(3);
+    expect(migrated.localModel).toBe('onnx-community/whisper-small');
+    expect(migrated.customLocalModels).toEqual([]);
+  });
+
+  it('keeps built-in German catalog models and valid custom local models', () => {
+    const customEntry = {
+      id: 'custom:parakeet-local-12345678',
+      label: 'My Parakeet',
+      engine: 'transcribe-gguf',
+      format: 'gguf',
+      source: 'custom-file',
+      filePath: 'custom/parakeet-local-12345678/parakeet.gguf',
+      sizeBytes: 485_425_568,
+      languages: ['de'],
+      architecture: 'parakeet',
+      addedAt: '2026-12-15T00:00:00.000Z',
+    };
+    const migrated = migrateSettings(
+      {
+        settingsVersion: 3,
+        localModel: customEntry.id,
+        customLocalModels: [
+          customEntry,
+          { id: 'bad-id', label: 'Traversal', engine: 'transcribe-gguf', format: 'gguf', source: 'custom-file', filePath: '../escape.gguf', sizeBytes: 1000, languages: ['de'], addedAt: '2026-12-15T00:00:00.000Z' },
+        ],
+      },
+      defaults,
+    );
+    expect(migrated.customLocalModels).toHaveLength(1);
+    expect(migrated.customLocalModels[0].id).toBe(customEntry.id);
+    expect(migrated.localModel).toBe(customEntry.id);
+
+    const germanCatalog = migrateSettings({ localModel: 'primeline/parakeet-primeline-q4-k-m' }, defaults);
+    expect(germanCatalog.localModel).toBe('primeline/parakeet-primeline-q4-k-m');
+  });
+
+  it('falls back to the default local model when an unknown model id is stored', () => {
+    const migrated = migrateSettings({ localModel: 'custom:removed-model-deadbeef', customLocalModels: [] }, defaults);
+    expect(migrated.localModel).toBe(defaults.localModel);
   });
 });

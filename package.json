@@ -47,6 +47,7 @@
       "package.json",
       "!**/node_modules/onnxruntime-web/**",
       "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+      "!**/node_modules/@transcribe-cpp/linux-*/**",
       "!**/node_modules/@huggingface/transformers/dist/*.web*.js",
       "!**/node_modules/@huggingface/transformers/dist/transformers.js",
       "!**/node_modules/@huggingface/transformers/dist/transformers.min.js",
@@ -58,6 +59,10 @@
       "!work{,/**/*}",
       "!.env{,.*}",
       "!**/{secrets,credentials}/**"
+    ],
+    "asarUnpack": [
+      "node_modules/@transcribe-cpp/**",
+      "node_modules/koffi/**"
     ],
     "extraResources": [
       {
@@ -94,10 +99,15 @@
       "files": [
         "dist/**/*",
         "package.json",
-        "!**/node_modules/onnxruntime-node/bin/napi-v*/win32/**"
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/win32/**",
+        "!**/node_modules/@transcribe-cpp/win32-*/**"
       ],
       "identity": null,
-      "extraResources": [
+      "asarUnpack": [
+      "node_modules/@transcribe-cpp/**",
+      "node_modules/koffi/**"
+    ],
+    "extraResources": [
         {
           "from": "build/mac-locales",
           "to": "."
@@ -112,7 +122,8 @@
       "files": [
         "dist/**/*",
         "package.json",
-        "!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**"
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+        "!**/node_modules/@transcribe-cpp/darwin-*/**"
       ]
     },
     "nsis": {
@@ -134,7 +145,8 @@
   "dependencies": {
     "@huggingface/transformers": "^4.0.1",
     "electron-log": "^5.4.3",
-    "electron-updater": "^6.8.3"
+    "electron-updater": "^6.8.3",
+    "transcribe-cpp": "0.6.0"
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.3.0",

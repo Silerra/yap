@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 
 import { isLocale, type Locale } from '../shared/i18n';
 import type {
+  AddRemoteLocalModelInput,
   AppRule,
   AppState,
   AppStatus,
@@ -50,7 +51,12 @@ const api = {
   saveGroqKey: (key: string) =>
     ipcRenderer.invoke('groq:saveKey', key) as Promise<{ result: KeyValidationResult; state: AppState }>,
   clearGroqKey: () => ipcRenderer.invoke('groq:clearKey') as Promise<AppState>,
-  downloadLocalModel: () => ipcRenderer.invoke('local:download') as Promise<AppState>,
+  downloadLocalModel: (modelId?: string) => ipcRenderer.invoke('local:download', modelId) as Promise<AppState>,
+  cancelLocalModelDownload: () => ipcRenderer.invoke('local:cancelDownload') as Promise<AppState>,
+  deleteLocalModel: (modelId: string) => ipcRenderer.invoke('local:delete', modelId) as Promise<AppState>,
+  importLocalModelFile: () => ipcRenderer.invoke('local:importFile') as Promise<AppState>,
+  addRemoteLocalModel: (input: AddRemoteLocalModelInput) =>
+    ipcRenderer.invoke('local:addRemote', input) as Promise<{ state: AppState; modelId: string }>,
 
   requestPermission: (kind: PermissionKind) => ipcRenderer.invoke('permissions:request', kind) as Promise<AppState>,
   openPermissionSettings: (kind: PermissionKind) => ipcRenderer.invoke('permissions:openSettings', kind) as Promise<void>,

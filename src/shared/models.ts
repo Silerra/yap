@@ -1,7 +1,8 @@
-import type { CloudTranscriptionModel, LocalWhisperModel } from './types';
+import { BUILTIN_LOCAL_MODELS, DEFAULT_LOCAL_MODEL_ID, type LocalModelDescriptor } from './local-models';
+import type { CloudTranscriptionModel, LocalModelId } from './types';
 
 export const DEFAULT_CLOUD_MODEL: CloudTranscriptionModel = 'whisper-large-v3';
-export const DEFAULT_LOCAL_MODEL: LocalWhisperModel = 'onnx-community/whisper-base';
+export const DEFAULT_LOCAL_MODEL: LocalModelId = DEFAULT_LOCAL_MODEL_ID;
 export const DEFAULT_REWRITE_MODEL = 'openai/gpt-oss-20b';
 
 /* Model notes ("Most accurate") live with the other texts, under modelNotes. */
@@ -11,10 +12,7 @@ export const CLOUD_MODELS: ReadonlyArray<{ id: CloudTranscriptionModel; label: s
   { id: 'whisper-large-v3-turbo', label: 'Whisper Large v3 Turbo' },
 ];
 
-export const LOCAL_MODELS: ReadonlyArray<{ id: LocalWhisperModel; label: string; size: string }> = [
-  { id: 'onnx-community/whisper-base', label: 'Whisper Base', size: '140 MB' },
-  { id: 'onnx-community/whisper-small', label: 'Whisper Small', size: '510 MB' },
-];
+export const LOCAL_MODELS: ReadonlyArray<LocalModelDescriptor> = BUILTIN_LOCAL_MODELS;
 
 export interface RewriteModelOption {
   id: string;

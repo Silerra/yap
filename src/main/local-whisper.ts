@@ -1,7 +1,6 @@
 import path from 'node:path';
 
 import { formatNumber } from '../shared/i18n';
-import type { LocalWhisperModel } from '../shared/types';
 import { currentLocale, t } from './i18n';
 import { pathExists } from './storage';
 
@@ -18,7 +17,14 @@ type Transcriber = (
 
 let loaded: { key: string; promise: Promise<Transcriber> } | null = null;
 
-export async function isLocalModelReady(modelsDirectory: string, model: LocalWhisperModel): Promise<boolean> {
+export function clearLoadedWhisperModel(modelsDirectory?: string, model?: string): void {
+  if (!loaded) return;
+  if (!modelsDirectory || !model || loaded.key === `${modelsDirectory}:${model}`) {
+    loaded = null;
+  }
+}
+
+export async function isLocalModelReady(modelsDirectory: string, model: string): Promise<boolean> {
   const checks = await Promise.all(
     REQUIRED_FILES.map((file) => pathExists(path.join(modelsDirectory, model, file))),
   );
@@ -32,7 +38,7 @@ export interface DownloadProgress {
 
 async function createTranscriber(
   modelsDirectory: string,
-  model: LocalWhisperModel,
+  model: string,
   onProgress?: (progress: DownloadProgress) => void,
 ): Promise<Transcriber> {
   // Loaded on demand: the library and its native runtime are large and only
@@ -70,7 +76,7 @@ async function createTranscriber(
 
 function getTranscriber(
   modelsDirectory: string,
-  model: LocalWhisperModel,
+  model: string,
   onProgress?: (progress: DownloadProgress) => void,
 ): Promise<Transcriber> {
   const key = `${modelsDirectory}:${model}`;
@@ -90,7 +96,7 @@ function getTranscriber(
 /** Downloads (if needed) and loads the model, so the first dictation is not the slow one. */
 export async function prepareLocalModel(
   modelsDirectory: string,
-  model: LocalWhisperModel,
+  model: string,
   onProgress?: (progress: DownloadProgress) => void,
 ): Promise<void> {
   await getTranscriber(modelsDirectory, model, onProgress);
@@ -143,7 +149,7 @@ export function decodePcm16Wav(buffer: Uint8Array): Float32Array {
 export async function transcribeLocally(options: {
   wav: Uint8Array;
   modelsDirectory: string;
-  model: LocalWhisperModel;
+  model: string;
   language: string;
 }): Promise<string> {
   const transcriber = await getTranscriber(options.modelsDirectory, options.model);

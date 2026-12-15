@@ -1,5 +1,23 @@
 import type { UiLanguage } from './i18n';
+import type {
+  CustomLocalModelEntry,
+  LocalModelEntryState,
+  LocalModelStatus,
+} from './local-models';
 import type { SetupStep } from './setup';
+
+export type {
+  AddRemoteLocalModelInput,
+  CustomLocalModelEntry,
+  LocalModelDescriptor,
+  LocalModelDownloadSpec,
+  LocalModelEngine,
+  LocalModelEntryState,
+  LocalModelFormat,
+  LocalModelLicense,
+  LocalModelSource,
+  LocalModelStatus,
+} from './local-models';
 
 export type EnhancementLevel = 'none' | 'soft' | 'medium' | 'high';
 export type StyleMode = 'conversation' | 'vibe-coding' | 'custom-plus';
@@ -9,6 +27,7 @@ export type TranscriptionMode = 'cloud' | 'local';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type CloudTranscriptionModel = 'whisper-large-v3' | 'whisper-large-v3-turbo';
 export type LocalWhisperModel = 'onnx-community/whisper-base' | 'onnx-community/whisper-small';
+export type LocalModelId = string;
 
 export type DictationPhase =
   | 'idle'
@@ -51,7 +70,7 @@ export interface AppSettings {
   storageDirectory: string;
   transcriptionMode: TranscriptionMode;
   cloudModel: CloudTranscriptionModel;
-  localModel: LocalWhisperModel;
+  localModel: LocalModelId;
   /** ISO-639-1 code, empty string means auto-detect. */
   language: string;
   groqApiKeyEncrypted: string;
@@ -73,6 +92,8 @@ export interface AppSettings {
   setupComplete: boolean;
   /** Where the setup wizard resumes, e.g. after macOS restarted Yap for a permission. */
   setupStep: SetupStep;
+  /** User-added local speech models stored inside the models directory. */
+  customLocalModels: CustomLocalModelEntry[];
 }
 
 /** Settings as the renderer sees them: the encrypted key never leaves main. */
@@ -143,7 +164,7 @@ export interface AppStatus {
 }
 
 export interface LocalModelDownload {
-  model: LocalWhisperModel;
+  model: LocalModelId;
   progress: number;
   detail: string;
 }
@@ -151,7 +172,9 @@ export interface LocalModelDownload {
 export interface EngineState {
   groqKeySet: boolean;
   localModelReady: boolean;
+  localModelStatus: LocalModelStatus;
   localModelDownload: LocalModelDownload | null;
+  localModels: LocalModelEntryState[];
   /** Rewrite models this key can use, in catalogue order. */
   rewriteModelIds: string[];
 }

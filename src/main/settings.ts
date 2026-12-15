@@ -7,7 +7,7 @@ import type {
   CustomPlusVoice,
   EnhancementLevel,
   HotkeyConfig,
-  LocalWhisperModel,
+  LocalModelId,
   StyleMode,
   ThemePreference,
   TranscriptionMode,
@@ -16,6 +16,7 @@ import type {
 import { buildHotkeyLabel } from '../shared/hotkeys';
 import { UI_LANGUAGES } from '../shared/i18n';
 import { isValidAccelerator } from '../shared/shortcuts';
+import { sanitizeCustomLocalModels } from '../shared/local-models';
 import { CLOUD_MODELS, LANGUAGES, LOCAL_MODELS, REWRITE_MODELS } from '../shared/models';
 import { SETUP_STEPS } from '../shared/setup';
 import { createDefaultSettings, SETTINGS_VERSION } from './defaults';
@@ -108,9 +109,14 @@ export function migrateSettings(raw: unknown, defaults: AppSettings): AppSetting
     ? (rawLanguage as string)
     : defaults.language;
 
-  const localModel = pick<LocalWhisperModel>(
+  const customLocalModels = sanitizeCustomLocalModels(source.customLocalModels);
+  const allowedLocalModels = [
+    ...LOCAL_MODELS.map((model) => model.id),
+    ...customLocalModels.map((model) => model.id),
+  ];
+  const localModel = pick<LocalModelId>(
     source.localModel ?? source.whisperModel,
-    LOCAL_MODELS.map((model) => model.id),
+    allowedLocalModels,
     defaults.localModel,
   );
 
@@ -151,6 +157,7 @@ export function migrateSettings(raw: unknown, defaults: AppSettings): AppSetting
         : defaults.copyLastShortcut,
     setupComplete: bool(source.setupComplete, defaults.setupComplete),
     setupStep: pick(source.setupStep, SETUP_STEPS, defaults.setupStep),
+    customLocalModels,
   };
 }
 

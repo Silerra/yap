@@ -1,6 +1,7 @@
 import { ipcMain, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 
 import type {
+  AddRemoteLocalModelInput,
   AppRule,
   AppSettings,
   AppState,
@@ -31,7 +32,11 @@ export interface IpcController {
   updateSettings(updates: UpdateSettingsInput): Promise<AppState>;
   saveGroqKey(key: string): Promise<{ result: KeyValidationResult; state: AppState }>;
   clearGroqKey(): Promise<AppState>;
-  downloadLocalModel(): Promise<AppState>;
+  downloadLocalModel(modelId?: string): Promise<AppState>;
+  cancelLocalModelDownload(): Promise<AppState>;
+  deleteLocalModel(modelId: string): Promise<AppState>;
+  importLocalModelFile(): Promise<AppState>;
+  addRemoteLocalModel(input: AddRemoteLocalModelInput): Promise<{ state: AppState; modelId: string }>;
   requestPermission(kind: PermissionKind): Promise<AppState>;
   openPermissionSettings(kind: PermissionKind): Promise<void>;
   repairPermissions(): Promise<AppState>;
@@ -89,7 +94,27 @@ export function registerIpcHandlers(controller: IpcController): void {
 
   handle('groq:saveKey', (_event, key: unknown) => controller.saveGroqKey(requireString(key, 'the API key')));
   handle('groq:clearKey', () => controller.clearGroqKey());
-  handle('local:download', () => controller.downloadLocalModel());
+  handle('local:download', (_event, modelId?: unknown) => {
+    if (modelId !== undefined && typeof modelId !== 'string') {
+      throw new Error('Expected a string for the model id.');
+    }
+    return controller.downloadLocalModel(modelId);
+  });
+  handle('local:cancelDownload', () => controller.cancelLocalModelDownload());
+  handle('local:delete', (_event, modelId: unknown) =>
+    controller.deleteLocalModel(requireString(modelId, 'the model id')),
+  );
+  handle('local:importFile', () => controller.importLocalModelFile());
+  handle('local:addRemote', (_event, payload: unknown) => {
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Expected a remote model definition.');
+    }
+    const candidate = payload as Record<string, unknown>;
+    const input = requireString(candidate.input, 'the model source');
+    const label = typeof candidate.label === 'string' ? candidate.label : undefined;
+    const sha256 = typeof candidate.sha256 === 'string' ? candidate.sha256 : undefined;
+    return controller.addRemoteLocalModel({ input, label, sha256 });
+  });
 
   handle('permissions:request', (_event, kind: unknown) => controller.requestPermission(requirePermissionKind(kind)));
   handle('permissions:openSettings', (_event, kind: unknown) =>

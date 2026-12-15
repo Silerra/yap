@@ -6,7 +6,7 @@ import { DEFAULT_HOTKEY, DEFAULT_HOTKEY_WINDOWS } from '../shared/hotkeys';
 import { DEFAULT_CLOUD_MODEL, DEFAULT_LOCAL_MODEL, DEFAULT_REWRITE_MODEL } from '../shared/models';
 
 export const APP_NAME = 'Yap';
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 export function getDefaultStorageDirectory(): string {
   return path.join(app.getPath('documents'), APP_NAME);
@@ -36,5 +36,6 @@ export function createDefaultSettings(): AppSettings {
     copyLastShortcut: '',
     setupComplete: false,
     setupStep: 'welcome',
+    customLocalModels: [],
   };
 }
