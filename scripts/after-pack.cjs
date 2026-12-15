@@ -101,8 +101,12 @@ function assertCleanArchive(archive) {
   const unexpected = asar
     .listPackage(archive)
     .map((file) => file.replace(/\\/g, '/'))
-    .find((file) => !/^\/(dist|node_modules)(\/|$)|^\/package\.json$/.test(file));
-  if (unexpected) throw new Error(`Unexpected file in public app archive: ${unexpected}`);
+    .filter((file) => !/^\/(dist|node_modules)(\/|$)|^\/package\.json$/.test(file));
+  if (unexpected.length > 0) {
+    const sample = unexpected.slice(0, 20).join(', ');
+    const more = unexpected.length > 20 ? ` (and ${unexpected.length - 20} more)` : '';
+    throw new Error(`Unexpected files in public app archive (${unexpected.length}): ${sample}${more}`);
+  }
 }
 
 function verifyWindowsPackage(context) {

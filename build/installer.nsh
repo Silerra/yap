@@ -15,10 +15,10 @@
     ClearErrors
 
     StrCpy $3 "missing"
-    ${If} $0 == 1
+    ${If} $0 = 1
       ${If} $1 > 14
         StrCpy $3 "ok"
-      ${ElseIf} $1 == 14
+      ${ElseIf} $1 = 14
       ${AndIf} $2 >= 40
         StrCpy $3 "ok"
       ${Else}
@@ -27,8 +27,9 @@
     ${EndIf}
 
     ${If} $3 != "ok"
-      MessageBox MB_YESNO|MB_ICONINFORMATION "Yap has been installed, but the Microsoft Visual C++ 2015-2022 Redistributable (x64) 14.40 or newer was not detected.$\r$\n$\r$\nCloud transcription (Groq) and local Whisper models work without it, but local GGUF models (Parakeet, Cohere) require it.$\r$\n$\r$\nOpen Microsoft's official download page (vc_redist.x64.exe) now?" /SD IDNO IDNO +2
+      MessageBox MB_YESNO|MB_ICONINFORMATION "Yap has been installed, but the Microsoft Visual C++ 2015-2022 Redistributable (x64) 14.40 or newer was not detected.$\r$\n$\r$\nCloud transcription (Groq) and local Whisper models work without it, but local GGUF models (Parakeet, Cohere) require it.$\r$\n$\r$\nOpen Microsoft's official download page (vc_redist.x64.exe) now?" /SD IDNO IDNO done_vcredist
       ExecShell "open" "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+      done_vcredist:
     ${EndIf}
   ${EndIf}
 !macroend

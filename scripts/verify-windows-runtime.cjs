@@ -89,10 +89,15 @@ async function main() {
   }
 
   const resolvedArtifactDir = transcribe.artifactDir();
-  if (path.resolve(resolvedArtifactDir) !== path.resolve(providerUnpackedDir)) {
+  const normalizePath = (value) => {
+    const resolved = path.resolve(value);
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  };
+  if (normalizePath(resolvedArtifactDir) !== normalizePath(providerUnpackedDir)) {
     throw new Error(`Expected artifactDir ${providerUnpackedDir}, got ${resolvedArtifactDir}`);
   }
-  if (!resolvedArtifactDir.startsWith(unpackedDir)) {
+  const relFromUnpacked = path.relative(normalizePath(unpackedDir), normalizePath(resolvedArtifactDir));
+  if (relFromUnpacked.startsWith('..') || path.isAbsolute(relFromUnpacked)) {
     throw new Error(`artifactDir is not under app.asar.unpacked: ${resolvedArtifactDir}`);
   }
 
