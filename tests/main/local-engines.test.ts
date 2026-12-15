@@ -159,6 +159,65 @@ describe('TranscribeGgufEngine with mocked native runtime', () => {
     expect((await engine.inspectModel(modelsDir, parakeet)).status).toBe('not-downloaded');
   });
 
+  it('warms up the model with one second of silence and never overlaps native calls', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'yap-engine-test-'));
+    tempDirs.push(root);
+    const libName =
+      process.platform === 'darwin'
+        ? 'libtranscribe.dylib'
+        : process.platform === 'win32'
+          ? 'transcribe.dll'
+          : 'libtranscribe.so';
+    const fakeLibDir = path.join(root, 'native');
+    await mkdir(fakeLibDir, { recursive: true });
+    await writeFile(path.join(fakeLibDir, libName), 'stub');
+
+    const parakeet = BUILTIN_LOCAL_MODELS.find((m) => m.id === 'primeline/parakeet-primeline-q4-k-m')!;
+    const modelsDir = path.join(root, 'models');
+    const modelFile = path.join(modelsDir, parakeet.filePath!);
+    await mkdir(path.dirname(modelFile), { recursive: true });
+    await writeFile(modelFile, buildSyntheticGguf());
+
+    let running = 0;
+    let maxRunning = 0;
+    const inputLengths: number[] = [];
+    const runTranscribe = vi.fn(async (pcm: Float32Array) => {
+      running += 1;
+      maxRunning = Math.max(maxRunning, running);
+      inputLengths.push(pcm.length);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      running -= 1;
+      return { text: 'Hallo' };
+    });
+    const handle: TranscribeCppModelHandle = {
+      capabilities: { languages: ['de'] },
+      transcribe: runTranscribe,
+      dispose: vi.fn(),
+    };
+    const load = vi.fn(async () => handle);
+    const engine = new TranscribeGgufEngine({
+      loadModule: async () => ({ artifactDir: () => fakeLibDir, TranscribeModel: { load } }),
+    });
+
+    const warm = engine.warmUp(modelsDir, parakeet);
+    const real = engine.transcribe({
+      wav: buildSilentWav(),
+      modelsDirectory: modelsDir,
+      model: parakeet,
+      language: 'de',
+    });
+    await Promise.all([warm, real]);
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(inputLengths).toContain(16_000);
+    expect(runTranscribe).toHaveBeenCalledTimes(2);
+    expect(maxRunning).toBe(1);
+
+    // Warm-up of a model that is not downloaded is a quiet no-op, not an error.
+    const missing = BUILTIN_LOCAL_MODELS.find((m) => m.engine === 'transcribe-gguf' && m.id !== parakeet.id)!;
+    await expect(engine.warmUp(modelsDir, missing)).resolves.toBeUndefined();
+  });
+
   it('reports corrupted files and unavailable runtime cleanly without crashing', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'yap-engine-test-'));
     tempDirs.push(root);

@@ -39,6 +39,9 @@ export interface TranscribeCppModule {
 
 export type TranscribeCppLoader = () => Promise<TranscribeCppModule>;
 
+/** One second of 16 kHz audio, enough to touch every weight and build the compute graphs. */
+const WARM_UP_SAMPLES = 16_000;
+
 const LIB_NAME =
   process.platform === 'darwin'
     ? 'libtranscribe.dylib'
@@ -141,6 +144,7 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
   private readonly allowInsecureHttp: boolean;
   private cachedAvailability: RuntimeAvailability | null = null;
   private loaded: { filePath: string; promise: Promise<TranscribeCppModelHandle> } | null = null;
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(options: { loadModule?: TranscribeCppLoader; fetchImpl?: FetchLike; allowInsecureHttp?: boolean } = {}) {
     this.loadModule = options.loadModule ?? (() => import('transcribe-cpp') as unknown as Promise<TranscribeCppModule>);
@@ -281,6 +285,40 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
     return promise;
   }
 
+  /** Runs native calls one at a time; a model handle is not safe for concurrent use. */
+  private runExclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task, task);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  /**
+   * Loads the model and runs a one second silent clip so the first real dictation
+   * does not pay for paging in the weights and building the GPU compute graphs.
+   */
+  async warmUp(modelsDirectory: string, model: LocalModelDescriptor): Promise<void> {
+    const filePath = resolveGgufModelPath(modelsDirectory, model);
+    const inspection = await this.inspectModel(modelsDirectory, model);
+    if (inspection.status !== 'ready') return;
+
+    let handle: TranscribeCppModelHandle;
+    try {
+      handle = await this.getLoadedModel(filePath);
+    } catch (error) {
+      throw mapRuntimeError(error);
+    }
+    await this.runExclusive(async () => {
+      try {
+        await handle.transcribe(new Float32Array(WARM_UP_SAMPLES), { timestamps: 'none' });
+      } catch {
+        // The warm-up result is irrelevant; real transcriptions report their own errors.
+      }
+    });
+  }
+
   async transcribe(options: {
     wav: Uint8Array;
     modelsDirectory: string;
@@ -305,10 +343,12 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
         options.language && (supportedLanguages.length === 0 || supportedLanguages.includes(options.language))
           ? options.language
           : undefined;
-      const result = await handle.transcribe(pcm, {
-        timestamps: 'none',
-        ...(language ? { language } : {}),
-      });
+      const result = await this.runExclusive(() =>
+        handle.transcribe(pcm, {
+          timestamps: 'none',
+          ...(language ? { language } : {}),
+        }),
+      );
       return (result.text ?? '').trim();
     } catch (error) {
       throw mapRuntimeError(error);
