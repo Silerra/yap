@@ -96,14 +96,63 @@ function codesign(target, identity, entitlements, extra = []) {
   );
 }
 
+function assertCleanArchive(archive) {
+  const asar = require('@electron/asar');
+  const unexpected = asar
+    .listPackage(archive)
+    .map((file) => file.replace(/\\/g, '/'))
+    .find((file) => !/^\/(dist|node_modules)(\/|$)|^\/package\.json$/.test(file));
+  if (unexpected) throw new Error(`Unexpected file in public app archive: ${unexpected}`);
+}
+
+function verifyWindowsPackage(context) {
+  const resourcesDir = path.join(context.appOutDir, 'resources');
+  assertCleanArchive(path.join(resourcesDir, 'app.asar'));
+
+  const requiredFiles = [
+    path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`),
+    path.join(resourcesDir, 'app.asar'),
+    path.join(resourcesDir, 'native', 'yap-helper.exe'),
+    path.join(resourcesDir, 'icons', 'appIcon.png'),
+    path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@transcribe-cpp', 'win32-x64-cpu-vulkan', 'transcribe.dll'),
+    path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@transcribe-cpp', 'win32-x64-cpu-vulkan', 'contract.json'),
+    path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64', 'koffi.node'),
+    path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', 'onnxruntime-node', 'bin', 'napi-v6', 'win32', 'x64', 'onnxruntime_binding.node'),
+    path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', 'onnxruntime-node', 'bin', 'napi-v6', 'win32', 'x64', 'onnxruntime.dll'),
+  ];
+
+  for (const file of requiredFiles) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`[afterPack] Missing required Windows package file: ${path.relative(context.appOutDir, file)}`);
+    }
+  }
+
+  const unexpectedArm64Dir = path.join(
+    resourcesDir,
+    'app.asar.unpacked',
+    'node_modules',
+    'onnxruntime-node',
+    'bin',
+    'napi-v6',
+    'win32',
+    'arm64',
+  );
+  if (fs.existsSync(unexpectedArm64Dir)) {
+    throw new Error('[afterPack] Unexpected win32/arm64 onnxruntime binaries found in x64 Windows package.');
+  }
+
+  console.log('[afterPack] Verified Windows app archive, native helper, and unpacked native modules.');
+}
+
 exports.default = async function afterPack(context) {
+  if (context.electronPlatformName === 'win32') {
+    verifyWindowsPackage(context);
+    return;
+  }
   if (context.electronPlatformName !== 'darwin') return;
 
   const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
-  const asar = require('@electron/asar');
-  const archive = path.join(appPath, 'Contents', 'Resources', 'app.asar');
-  const unexpected = asar.listPackage(archive).find((file) => !/^\/(dist|node_modules)(\/|$)|^\/package\.json$/.test(file));
-  if (unexpected) throw new Error(`Unexpected file in public app archive: ${unexpected}`);
+  assertCleanArchive(path.join(appPath, 'Contents', 'Resources', 'app.asar'));
   const entitlements = path.resolve(__dirname, '..', 'build', 'entitlements.mac.plist');
   const identity = chooseIdentity();
   console.log(`[afterPack] signing with ${identity.name === '-' ? 'an ad-hoc signature' : `"${identity.name}"`}`);

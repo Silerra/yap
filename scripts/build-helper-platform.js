@@ -35,12 +35,23 @@ function buildMac() {
 function buildWindows() {
   const source = path.join(projectRoot, 'windows', 'YapHelper.cpp');
   const output = path.join(outputDir, 'yap-helper.exe');
+  const objFile = path.join(outputDir, 'YapHelper.obj');
   console.log('[build] Compiling C++ helper for Windows...');
   try {
-    execFileSync('cl.exe', ['/O2', '/W3', source, '/link', 'user32.lib', 'kernel32.lib', `/out:${output}`], { stdio: 'inherit' });
-  } catch {
-    console.log('[build] cl.exe not found. Trying g++ (MinGW)...');
-    execFileSync('g++', ['-O2', '-o', output, source, '-luser32', '-lkernel32'], { stdio: 'inherit' });
+    execFileSync(
+      'cl.exe',
+      ['/nologo', '/O2', '/W3', '/MT', `/Fo${objFile}`, source, '/link', 'user32.lib', 'kernel32.lib', `/out:${output}`],
+      { stdio: 'inherit' },
+    );
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+      console.log('[build] cl.exe not found. Trying g++ (MinGW)...');
+      execFileSync('g++', ['-O2', '-o', output, source, '-luser32', '-lkernel32'], { stdio: 'inherit' });
+    } else {
+      throw error;
+    }
+  } finally {
+    rmSync(objFile, { force: true });
   }
 }
 

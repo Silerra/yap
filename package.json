@@ -48,6 +48,10 @@
       "!**/node_modules/onnxruntime-web/**",
       "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**",
       "!**/node_modules/@transcribe-cpp/linux-*/**",
+      "!**/node_modules/@koromix/koffi-linux-*/**",
+      "!**/node_modules/@koromix/koffi-freebsd-*/**",
+      "!**/node_modules/@koromix/koffi-openbsd-*/**",
+      "!**/node_modules/@koromix/koffi-android-*/**",
       "!**/node_modules/@huggingface/transformers/dist/*.web*.js",
       "!**/node_modules/@huggingface/transformers/dist/transformers.js",
       "!**/node_modules/@huggingface/transformers/dist/transformers.min.js",
@@ -62,7 +66,9 @@
     ],
     "asarUnpack": [
       "node_modules/@transcribe-cpp/**",
-      "node_modules/koffi/**"
+      "node_modules/@koromix/**",
+      "node_modules/koffi/**",
+      "node_modules/onnxruntime-node/bin/**"
     ],
     "extraResources": [
       {
@@ -97,17 +103,12 @@
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "files": [
-        "dist/**/*",
-        "package.json",
         "!**/node_modules/onnxruntime-node/bin/napi-v*/win32/**",
-        "!**/node_modules/@transcribe-cpp/win32-*/**"
+        "!**/node_modules/@transcribe-cpp/win32-*/**",
+        "!**/node_modules/@koromix/koffi-win32-*/**"
       ],
       "identity": null,
-      "asarUnpack": [
-      "node_modules/@transcribe-cpp/**",
-      "node_modules/koffi/**"
-    ],
-    "extraResources": [
+      "extraResources": [
         {
           "from": "build/mac-locales",
           "to": "."
@@ -115,21 +116,41 @@
       ]
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
-        "nsis",
-        "zip"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "files": [
-        "dist/**/*",
-        "package.json",
         "!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
-        "!**/node_modules/@transcribe-cpp/darwin-*/**"
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
+        "!**/node_modules/@transcribe-cpp/darwin-*/**",
+        "!**/node_modules/@koromix/koffi-darwin-*/**"
       ]
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Yap",
+      "uninstallDisplayName": "Yap",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "include": "build/installer.nsh",
       "artifactName": "Yap-${version}-setup.${ext}"
     },
     "publish": {
