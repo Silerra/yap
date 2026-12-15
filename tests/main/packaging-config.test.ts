@@ -156,7 +156,7 @@ describe('electron-builder packaging file patterns', () => {
     const macMatcher = getNodeModuleFileMatcher(
       repoRoot,
       repoRoot,
-      (s) => s,
+      (s) => s.replaceAll('${arch}', 'arm64'),
       config.mac as Record<string, unknown>,
       packager.info,
     );
@@ -174,6 +174,30 @@ describe('electron-builder packaging file patterns', () => {
     expect(
       macFilter(path.join(repoRoot, 'node_modules/@transcribe-cpp/win32-x64-cpu-vulkan/transcribe.dll'), fakeFileStat),
     ).toBe(false);
+  });
+
+  it.each(['arm64', 'x64'])('ships only matching native modules in the %s Mac app', (arch) => {
+    const config = loadMergedBuildConfig();
+    const filter = getNodeModuleFileMatcher(
+      repoRoot,
+      repoRoot,
+      (s) => s.replaceAll('${arch}', arch),
+      config.mac as Record<string, unknown>,
+      createMockPackager(config).info,
+    ).createFilter();
+    for (const cpu of ['arm64', 'x64']) {
+      const backend = cpu === 'arm64' ? 'metal' : 'cpu';
+      for (const file of [
+        `@transcribe-cpp/darwin-${cpu}-${backend}/libtranscribe.dylib`,
+        `@koromix/koffi-darwin-${cpu}/darwin_${cpu}/koffi.node`,
+        `onnxruntime-node/bin/napi-v6/darwin/${cpu}/onnxruntime_binding.node`,
+        `@img/sharp-darwin-${cpu}/lib/sharp.node`,
+        `@img/sharp-libvips-darwin-${cpu}/lib/libvips.dylib`,
+      ]) {
+        expect(filter(path.join(repoRoot, 'node_modules', file), fakeFileStat), file).toBe(cpu === arch);
+      }
+    }
+    expect(filter(path.join(repoRoot, 'node_modules/@img/colour/index.js'), fakeFileStat)).toBe(true);
   });
 
   it('explicitly unpacks transcribe-cpp, koffi, @koromix, and onnxruntime-node binaries', () => {

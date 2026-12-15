@@ -180,6 +180,10 @@ exports.default = async function afterPack(context) {
   const contents = path.join(appPath, 'Contents');
   const depth = (file) => file.split(path.sep).length;
   const binaries = [...findLooseBinaries(path.join(contents, 'Frameworks')), ...findLooseBinaries(path.join(contents, 'Resources'))];
+  // Every embedded executable must run natively on the target Mac.
+  for (const binary of binaries) {
+    execFileSync('lipo', [binary, '-verify_arch', nativeArch]);
+  }
   // Deepest first: a framework's main binary is checked against its Helpers.
   for (const binary of binaries.sort((a, b) => depth(b) - depth(a))) {
     codesign(binary, identity, entitlements);
