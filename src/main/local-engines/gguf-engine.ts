@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, rm } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -143,7 +143,7 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
   private readonly fetchImpl?: FetchLike;
   private readonly allowInsecureHttp: boolean;
   private cachedAvailability: RuntimeAvailability | null = null;
-  private loaded: { filePath: string; promise: Promise<TranscribeCppModelHandle> } | null = null;
+  private loaded: { filePath: string; identity: string; handle: TranscribeCppModelHandle } | null = null;
   private queue: Promise<void> = Promise.resolve();
 
   constructor(options: { loadModule?: TranscribeCppLoader; fetchImpl?: FetchLike; allowInsecureHttp?: boolean } = {}) {
@@ -250,39 +250,47 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
 
   async deleteModel(modelsDirectory: string, model: LocalModelDescriptor): Promise<void> {
     const filePath = resolveGgufModelPath(modelsDirectory, model);
-    if (this.loaded?.filePath === filePath) {
-      await this.dispose();
-    }
-    await rm(filePath, { force: true });
-    await rm(getPartPath(filePath), { force: true });
+    await this.runExclusive(async () => {
+      if (this.loaded?.filePath === filePath) this.releaseLoadedModel();
+      await rm(filePath, { force: true });
+      await rm(getPartPath(filePath), { force: true });
 
-    const parentDir = path.dirname(filePath);
-    if (path.resolve(parentDir) !== path.resolve(modelsDirectory)) {
-      const remaining = await readdir(parentDir).catch(() => null);
-      if (remaining && remaining.length === 0) {
-        await rm(parentDir, { recursive: true, force: true }).catch(() => undefined);
+      const parentDir = path.dirname(filePath);
+      if (path.resolve(parentDir) !== path.resolve(modelsDirectory)) {
+        const remaining = await readdir(parentDir).catch(() => null);
+        if (remaining && remaining.length === 0) {
+          await rm(parentDir, { recursive: true, force: true }).catch(() => undefined);
+        }
       }
-    }
+    });
   }
 
-  private async getLoadedModel(filePath: string): Promise<TranscribeCppModelHandle> {
-    if (this.loaded?.filePath === filePath) {
-      return this.loaded.promise;
-    }
+  /** Called inside the queue so a replacement cannot dispose an in-flight model. */
+  private async getLoadedModel(modelsDirectory: string, model: LocalModelDescriptor): Promise<TranscribeCppModelHandle> {
+    const filePath = resolveGgufModelPath(modelsDirectory, model);
+    const info = await stat(filePath, { bigint: true }).catch(() => null);
+    if (!info) throw new LocalModelError('missing', t().status.localModelMissingDetail);
 
-    await this.dispose();
+    // Check both atomic replacements and in-place edits without parsing the tokenizer on every dictation.
+    const identity = [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':');
+    if (this.loaded?.filePath === filePath && this.loaded.identity === identity) return this.loaded.handle;
+
+    const inspection = await this.inspectModel(modelsDirectory, model);
+    if (inspection.status === 'not-downloaded') {
+      throw new LocalModelError('missing', t().status.localModelMissingDetail);
+    }
+    if (inspection.status !== 'ready') throw new LocalModelError('corrupted', t().local.corruptedModel);
     const availability = await this.isRuntimeAvailable();
     if (!availability.available) {
       throw new LocalModelError('runtime-unavailable', t().local.runtimeUnavailable);
     }
 
+    this.releaseLoadedModel();
     ensureUnpackedLibraryEnv();
-    const promise = this.loadModule().then((mod) => mod.TranscribeModel.load(filePath, { backend: 'auto' }));
-    this.loaded = { filePath, promise };
-    promise.catch(() => {
-      if (this.loaded?.promise === promise) this.loaded = null;
-    });
-    return promise;
+    const mod = await this.loadModule();
+    const handle = await mod.TranscribeModel.load(filePath, { backend: 'auto' });
+    this.loaded = { filePath, identity, handle };
+    return handle;
   }
 
   /** Runs native calls one at a time; a model handle is not safe for concurrent use. */
@@ -300,21 +308,18 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
    * does not pay for paging in the weights and building the GPU compute graphs.
    */
   async warmUp(modelsDirectory: string, model: LocalModelDescriptor): Promise<void> {
-    const filePath = resolveGgufModelPath(modelsDirectory, model);
-    const inspection = await this.inspectModel(modelsDirectory, model);
-    if (inspection.status !== 'ready') return;
-
-    let handle: TranscribeCppModelHandle;
-    try {
-      handle = await this.getLoadedModel(filePath);
-    } catch (error) {
-      throw mapRuntimeError(error);
-    }
     await this.runExclusive(async () => {
+      let handle: TranscribeCppModelHandle;
+      try {
+        handle = await this.getLoadedModel(modelsDirectory, model);
+      } catch (error) {
+        if (error instanceof LocalModelError && (error.code === 'missing' || error.code === 'corrupted')) return;
+        throw mapRuntimeError(error);
+      }
       try {
         await handle.transcribe(new Float32Array(WARM_UP_SAMPLES), { timestamps: 'none' });
       } catch {
-        // The warm-up result is irrelevant; real transcriptions report their own errors.
+        // The warm-up result is irrelevant. Real transcriptions report their own errors.
       }
     });
   }
@@ -325,45 +330,32 @@ export class TranscribeGgufEngine implements LocalTranscriptionEngine {
     model: LocalModelDescriptor;
     language: string;
   }): Promise<string> {
-    const filePath = resolveGgufModelPath(options.modelsDirectory, options.model);
-    const inspection = await this.inspectModel(options.modelsDirectory, options.model);
-    if (inspection.status === 'not-downloaded') {
-      throw new LocalModelError('missing', t().status.localModelMissingDetail);
-    }
-    if (inspection.status === 'corrupted') {
-      throw new LocalModelError('corrupted', t().local.corruptedModel);
-    }
-
-    const pcm = decodePcm16Wav(options.wav);
-
-    try {
-      const handle = await this.getLoadedModel(filePath);
-      const supportedLanguages = handle.capabilities?.languages ?? [];
-      const language =
-        options.language && (supportedLanguages.length === 0 || supportedLanguages.includes(options.language))
-          ? options.language
-          : undefined;
-      const result = await this.runExclusive(() =>
-        handle.transcribe(pcm, {
+    return this.runExclusive(async () => {
+      try {
+        const handle = await this.getLoadedModel(options.modelsDirectory, options.model);
+        const supportedLanguages = handle.capabilities?.languages ?? [];
+        const language =
+          options.language && (supportedLanguages.length === 0 || supportedLanguages.includes(options.language))
+            ? options.language
+            : undefined;
+        const result = await handle.transcribe(decodePcm16Wav(options.wav), {
           timestamps: 'none',
           ...(language ? { language } : {}),
-        }),
-      );
-      return (result.text ?? '').trim();
-    } catch (error) {
-      throw mapRuntimeError(error);
-    }
+        });
+        return (result.text ?? '').trim();
+      } catch (error) {
+        throw mapRuntimeError(error);
+      }
+    });
   }
 
-  async dispose(): Promise<void> {
+  private releaseLoadedModel(): void {
     const current = this.loaded;
     this.loaded = null;
-    if (!current) return;
-    try {
-      const handle = await current.promise;
-      handle.dispose();
-    } catch {
-      // Nothing to dispose if load failed.
-    }
+    current?.handle.dispose();
+  }
+
+  dispose(): Promise<void> {
+    return this.runExclusive(async () => this.releaseLoadedModel());
   }
 }

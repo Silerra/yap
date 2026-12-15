@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -157,6 +157,72 @@ describe('TranscribeGgufEngine with mocked native runtime', () => {
     await engine.deleteModel(modelsDir, parakeet);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect((await engine.inspectModel(modelsDir, parakeet)).status).toBe('not-downloaded');
+  });
+
+  it('reuses a validated handle only while the same model file is present', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'yap-engine-test-'));
+    tempDirs.push(root);
+    const model = BUILTIN_LOCAL_MODELS.find((item) => item.architecture === 'parakeet')!;
+    const file = path.join(root, model.filePath!);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, buildSyntheticGguf());
+    const dispose = vi.fn();
+    const load = vi.fn(async () => ({ transcribe: async () => ({ text: 'ok' }), dispose }));
+    const engine = new TranscribeGgufEngine({
+      loadModule: async () => ({ artifactDir: () => root, TranscribeModel: { load } }),
+    });
+    vi.spyOn(engine, 'isRuntimeAvailable').mockResolvedValue({ available: true });
+    const run = () => engine.transcribe({ model, modelsDirectory: root, wav: buildSilentWav(), language: 'de' });
+    await engine.warmUp(root, model);
+    await run();
+    expect(load).toHaveBeenCalledTimes(1);
+    await writeFile(file + '.new', buildSyntheticGguf({ tensorCount: 11 }));
+    await rename(file + '.new', file);
+    await run();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    await writeFile(file, buildSyntheticGguf({ magic: 'oops' }));
+    await expect(run()).rejects.toMatchObject({ code: 'corrupted' });
+    await rename(file, file + '.old');
+    await expect(run()).rejects.toMatchObject({ code: 'missing' });
+    expect(load).toHaveBeenCalledTimes(2);
+    await engine.dispose();
+  });
+
+  it('waits for the last native call before disposing and retries a failed load', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'yap-engine-test-'));
+    tempDirs.push(root);
+    const model = BUILTIN_LOCAL_MODELS.find((item) => item.architecture === 'parakeet')!;
+    const file = path.join(root, model.filePath!);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, buildSyntheticGguf());
+    const dispose = vi.fn();
+    let started!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => { started = resolve; });
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    const transcribe = async () => {
+      started();
+      await pending;
+      return { text: 'ok' };
+    };
+    const load = vi.fn(async () => ({ transcribe, dispose })).mockRejectedValueOnce(new Error('load failed'));
+    const engine = new TranscribeGgufEngine({
+      loadModule: async () => ({ artifactDir: () => root, TranscribeModel: { load } }),
+    });
+    vi.spyOn(engine, 'isRuntimeAvailable').mockResolvedValue({ available: true });
+    const run = () => engine.transcribe({ model, modelsDirectory: root, wav: buildSilentWav(), language: 'de' });
+    await expect(run()).rejects.toMatchObject({ code: 'transcription-failed' });
+    const result = run();
+    await entered;
+    const closing = engine.dispose();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(dispose).not.toHaveBeenCalled();
+    finish();
+    await expect(result).resolves.toBe('ok');
+    await closing;
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 
   it('warms up the model with one second of silence and never overlaps native calls', async () => {
