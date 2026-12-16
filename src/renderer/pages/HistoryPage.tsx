@@ -34,7 +34,11 @@ export function HistoryPage({ state }: { state: AppState }) {
       {error && <Notice tone="danger">{error}</Notice>}
 
       {history.length === 0 ? (
-        <p className="empty">{t.history.empty(hotkeyLabel(state.settings.hotkey, t.keys))}</p>
+        <p className="empty">
+          {(state.platform === 'linux' ? t.history.emptyLinux : t.history.empty)(
+            hotkeyLabel(state.settings.hotkey, t.keys),
+          )}
+        </p>
       ) : (
         <section className="history-section" aria-label={t.history.allLabel}>
           <div className="history-tools">

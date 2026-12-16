@@ -15,7 +15,8 @@ import { getStoragePaths } from '../storage';
 
 export class NothingHeardError extends Error {
   constructor() {
-    super(t().status.nothingHeardDetail);
+    const { status } = t();
+    super(process.platform === 'linux' ? status.nothingHeardDetailLinux : status.nothingHeardDetail);
     this.name = 'NothingHeardError';
   }
 }

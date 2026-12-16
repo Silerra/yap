@@ -70,6 +70,7 @@ export const en = {
     transcribing: 'Transcribing…',
     /** {key} is the dictation key as a keycap. */
     holdHint: 'Hold {key}. Speak. Release. Double-tap for hands-free.',
+    holdHintLinux: 'Press {key} to start, press it again to stop. The text goes to your clipboard to paste.',
     showIssues: 'Show what',
     hideIssues: 'Hide',
     issueCount: (count: number) => {
@@ -102,6 +103,7 @@ export const en = {
     title: 'History',
     lead: 'Every dictation, newest first. Recordings are kept for seven days, so you can transcribe them again.',
     empty: (key: string) => `Nothing here yet. Hold ${key} and say something.`,
+    emptyLinux: (key: string) => `Nothing here yet. Press ${key} to start, press it again to stop.`,
     allLabel: 'All dictations',
     searchPlaceholder: 'Search text or app',
     searchLabel: 'Search the history',
@@ -352,6 +354,8 @@ export const en = {
     cancel: 'Cancel setup',
     welcomeTitle: 'Welcome to Yap',
     welcomeLead: 'Hold a key, speak, release. Your words appear wherever you are typing, with optional text cleanup.',
+    welcomeLeadLinux:
+      'Press a key to start, press it again to stop. Your words land on the clipboard, ready to paste wherever you are typing, with optional text cleanup.',
     start: 'Set up Yap',
     engineTitle: 'How should Yap transcribe?',
     engineLead: 'You can switch any time under Engine.',
@@ -370,12 +374,15 @@ export const en = {
     localLead: 'The model is downloaded once and then runs entirely on this computer.',
     permissionsTitle: 'Allow access',
     permissionsLead: 'Yap needs to hear you and to paste into other apps. Each switch updates here live.',
+    permissionsLeadLinux:
+      'Yap needs to hear you. On Linux the text is copied to your clipboard instead of pasted into other apps, and GNOME asks once to allow the dictation shortcut.',
     reopenHint:
       'After you allow Input Monitoring, macOS may offer to quit and reopen Yap. Later is enough: Yap picks up the permission without a restart.',
     skip: 'Skip for now',
     shortcutTitle: 'Pick your key',
     shortcutLead: 'Hold it while you talk. Tap it twice to dictate hands-free, tap once more to finish.',
-    shortcutLeadLinux: 'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut.',
+    shortcutLeadLinux:
+      'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut. Your words land on the clipboard for pasting into any app.',
     tryTitle: 'Try it',
     finish: 'Start using Yap',
     testerInactive: 'The shortcut listener is not running yet. Check the access step.',
@@ -386,13 +393,14 @@ export const en = {
   tryIt: {
     /** {key} is the dictation key as a keycap. */
     hint: 'Click into the box, hold {key}, say a sentence and let go.',
-    hintLinux: 'Click into the box, press {key}, say a sentence and press {key} again.',
+    hintLinux:
+      'Click into the box, press {key}, say a sentence and press {key} again. On Linux the text goes to your clipboard; paste it into the box or any app with Ctrl+V.',
     placeholder: 'Your words land here…',
   },
 
   permissions: {
     microphone: 'Microphone',
-    microphoneHint: 'Records your voice while the shortcut is held.',
+    microphoneHint: 'Records your voice while a dictation is running.',
     accessibility: 'Accessibility',
     accessibilityHint: 'Pastes the text into the app you are typing in and watches the shortcut.',
     inputMonitoring: 'Input Monitoring',
@@ -412,7 +420,7 @@ export const en = {
     dictationKey: 'Dictation key',
     recordingHint: 'Press the key or combination. Escape cancels.',
     idleHint: 'Hold it to talk, double tap for hands-free.',
-    idleHintLinux: 'Press it to start recording, press it again to stop.',
+    idleHintLinux: 'Press it to start recording, press it again to stop. The text lands on your clipboard.',
     pressKey: 'Press a key…',
     needsCombination:
       'A global shortcut needs a regular key. Hold Ctrl, Alt or Shift and press a key.',
@@ -570,6 +578,7 @@ export const en = {
     recordingUnfinished: 'The recording could not be finished. Try again.',
     nothingHeard: 'Nothing heard',
     nothingHeardDetail: 'Nothing was heard. Hold the key a little longer while you speak.',
+    nothingHeardDetailLinux: 'Nothing was heard. Speak a little longer, then press the key again to stop.',
     noSpeech: 'No speech was detected in the recording.',
     dictationFailed: 'Dictation failed',
     doneIn: (time: string) => `Done in ${time}.`,
@@ -581,6 +590,7 @@ export const en = {
     inHistory: 'The text is in your history.',
     needsAccessibility: 'Turn on Accessibility for Yap to paste automatically. The text is on your clipboard.',
     pasteFailed: 'Pasting failed, the text is on your clipboard.',
+    pasteUnavailableLinux: 'Linux does not let Yap paste into other apps. The text is on your clipboard, ready for Ctrl+V.',
     noTarget: 'No text field was focused, so the text is on your clipboard.',
     pastedAgain: 'Pasted again.',
     lastCopied: 'Your last dictation is on the clipboard.',

@@ -35,7 +35,7 @@
 Dictation should be something you can use, inspect and make your own.
 
 - **Free and open source.** MIT licensed. No Yap subscription, paid feature gate or Yap account.
-- **Type with your voice across apps.** Hold your shortcut to talk and release to paste. Double tap for hands-free dictation.
+- **Type with your voice across apps.** Hold your shortcut to talk and release to paste. Double tap for hands-free dictation. On Linux, press once to start and again to stop; the text lands on your clipboard to paste with Ctrl+V.
 - **Fast cloud transcription.** Groq runs Whisper Large v3 or Large v3 Turbo, with optional text cleanup through its language models.
 - **An offline option.** Run local Whisper (ONNX), Parakeet primeLine (German GGUF) or Cohere Transcribe 2 (GGUF) models on your own computer after downloading or importing a model file. Leave cloud polishing off to keep dictation local.
 - **Your words, your style.** Conversation and coding styles, custom instructions, a personal dictionary, corrections and per-app rules.
@@ -85,7 +85,7 @@ npm run dev
 
 `npm ci` downloads the Electron runtime in its `postinstall` step, so the first install takes longer.
 
-On Linux there is no native helper, so skip `npm run build:native`. If you use Wayland, install the development desktop entry once so the portal can resolve the `ai.yap.Yap` app id before starting the app:
+On Linux there is no native helper, so skip `npm run build:native`. The dictation key works as a toggle: press it once to start recording and press it again to stop. Linux does not let Yap paste into other apps, so the transcript is copied to the clipboard instead; paste it with Ctrl+V. If you use Wayland, GNOME asks once to allow the shortcut through the desktop portal (`org.freedesktop.portal.GlobalShortcuts`), and the development desktop entry must be installed once so the portal can resolve the `ai.yap.Yap` app id before starting the app:
 
 ```bash
 npm run install:dev-desktop
@@ -128,12 +128,12 @@ The macOS helper is built for both arm64 and x86_64. Electron packages the app f
 
 ## Fast by design
 
-Yap does useful work while you are still speaking, so less is left to do after you release the key.
+Yap does useful work while you are still speaking, so less is left to do after you release the key (or press it again on Linux).
 
 ```mermaid
 flowchart LR
-    A[Hold your shortcut] --> B[Record audio]
-    B --> C[Release]
+    A[Press or hold your shortcut] --> B[Record audio]
+    B --> C[Release or press again]
     B -. Prepare connection .-> D[Groq]
     C --> E{Engine}
     E -->|Compact Opus upload| D
@@ -156,7 +156,7 @@ Latency depends on the recording length, selected models, network, service load 
 
 | Capability | What it does |
 | --- | --- |
-| Hold or double tap | Push-to-talk or hands-free recording |
+| Hold or double tap | Push-to-talk or hands-free recording. On Linux, press once to start and again to stop. |
 | Automatic paste | Inserts text in the app you were using |
 | Text polishing | Removes filler words and applies the selected writing style |
 | Dictionary and corrections | Keeps recurring names and terms consistent |
@@ -183,11 +183,13 @@ Latency depends on the recording length, selected models, network, service load 
 
 For the default fn shortcut, set **System Settings → Keyboard → Press 🌐 key to → Do Nothing**. Otherwise macOS can also open the emoji picker or switch the input language.
 
+On Linux there is no permission prompt for a helper, and Yap cannot paste into other apps because Wayland does not allow one app to type into another. The dictation shortcut is registered through the desktop portal (`org.freedesktop.portal.GlobalShortcuts`); GNOME may ask once to allow it. Each result is copied to the clipboard for you to paste with Ctrl+V.
+
 Permission status is visible in Settings. **Repair permissions** resets Yap's macOS permission entries if an older build left them inconsistent. You will need to allow access again afterward.
 
 ### Clipboard and local storage
 
-By default, automatic paste restores what you copied before. **Keep on clipboard** leaves the dictation available for reuse; **Copy last dictation** offers a separate shortcut. If pasting is unavailable, the result falls back to the clipboard.
+By default, automatic paste restores what you copied before. **Keep on clipboard** leaves the dictation available for reuse; **Copy last dictation** offers a separate shortcut. On Linux automatic paste is unavailable, so every dictation falls back to the clipboard and stays there for you to paste with Ctrl+V.
 
 History is stored locally. Audio is retained locally for retry and is cleaned up by the app after seven days. This is not a memory-only recorder. Read the [privacy guide](docs/PRIVACY.md) for network requests, local files and sharing diagnostics safely.
 

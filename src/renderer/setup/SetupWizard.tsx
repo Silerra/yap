@@ -70,7 +70,9 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
           <div className="setup-welcome">
             <LogoImage className="welcome-logo" size={88} />
             <h1 className="setup-title">{t.setup.welcomeTitle}</h1>
-            <p className="setup-lead">{t.setup.welcomeLead}</p>
+            <p className="setup-lead">
+              {state.platform === 'linux' ? t.setup.welcomeLeadLinux : t.setup.welcomeLead}
+            </p>
             <Button variant="primary" size="lg" onClick={next}>
               {t.setup.start} <Icon name="arrowRight" size={16} />
             </Button>
@@ -117,7 +119,9 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
         {step === 'permissions' && (
           <div className="setup-body">
             <h1 className="setup-title">{t.setup.permissionsTitle}</h1>
-            <p className="setup-lead">{t.setup.permissionsLead}</p>
+            <p className="setup-lead">
+              {state.platform === 'linux' ? t.setup.permissionsLeadLinux : t.setup.permissionsLead}
+            </p>
             <PermissionList state={state} onState={onState} />
             {state.permissions.nativePermissionsRequired && <p className="setup-hint">{t.setup.reopenHint}</p>}
             <SetupNav onBack={back}>

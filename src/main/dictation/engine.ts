@@ -475,7 +475,11 @@ export class DictationEngine {
       case 'needs-accessibility':
         return { ...base, title: status.copiedInstead, detail: status.needsAccessibility };
       case 'paste-failed':
-        return { ...base, title: status.copiedInstead, detail: status.pasteFailed };
+        return {
+          ...base,
+          title: status.copiedInstead,
+          detail: TOGGLE_HOTKEY ? status.pasteUnavailableLinux : status.pasteFailed,
+        };
       case 'no-target':
         return { ...base, title: status.copied, detail: status.noTarget };
     }

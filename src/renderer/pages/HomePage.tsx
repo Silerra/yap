@@ -71,7 +71,9 @@ function StatusHead({ state, navigate }: { state: AppState; navigate: (page: Pag
           </Button>
         </div>
       )}
-      <p className="status-sub">{rich(t.home.holdHint, { key: <HotkeyCap state={state} /> })}</p>
+      <p className="status-sub">
+        {rich(state.platform === 'linux' ? t.home.holdHintLinux : t.home.holdHint, { key: <HotkeyCap state={state} /> })}
+      </p>
       {idle && issues.length > 1 && (
         <button type="button" className="inline-link issue-toggle" aria-expanded={showIssues} onClick={() => setShowIssues((open) => !open)}>
           {showIssues ? t.home.hideIssues : t.home.showIssues} <Icon name={showIssues ? 'chevronDown' : 'chevronRight'} size={13} />

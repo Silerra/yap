@@ -72,7 +72,9 @@ describe('the dictionaries', () => {
     // These sentences carry an element the user needs to see.
     for (const [path, name] of [
       ['home.holdHint', '{key}'],
+      ['home.holdHintLinux', '{key}'],
       ['tryIt.hint', '{key}'],
+      ['tryIt.hintLinux', '{key}'],
       ['setup.groqStepOpen', '{link}'],
       ['hotkey.fnNotice', '{fn}'],
       ['hotkey.fnNotice', '{action}'],

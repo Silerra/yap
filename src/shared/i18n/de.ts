@@ -63,6 +63,7 @@ export const de: Messages = {
     listeningHandsfree: 'Hört zu, freihändig…',
     transcribing: 'Transkribiert…',
     holdHint: 'Halte {key} gedrückt. Sprich. Lass los. Zweimal tippen für freihändig.',
+    holdHintLinux: 'Drück {key} zum Starten, erneut drücken zum Beenden. Der Text kommt in deine Zwischenablage zum Einfügen.',
     showIssues: 'Zeigen, was',
     hideIssues: 'Ausblenden',
     issueCount: (count) => {
@@ -96,6 +97,7 @@ export const de: Messages = {
     title: 'Verlauf',
     lead: 'Alle Diktate, die neuesten zuerst. Aufnahmen bleiben sieben Tage gespeichert, damit du sie erneut transkribieren kannst.',
     empty: (key) => `Noch nichts da. Halte ${key} gedrückt und sag etwas.`,
+    emptyLinux: (key) => `Noch nichts da. Drück ${key} zum Starten, drück sie erneut zum Beenden.`,
     allLabel: 'Alle Diktate',
     searchPlaceholder: 'Text oder App suchen',
     searchLabel: 'Verlauf durchsuchen',
@@ -343,6 +345,8 @@ export const de: Messages = {
     welcomeTitle: 'Willkommen bei Yap',
     welcomeLead:
       'Taste halten, sprechen, loslassen. Deine Worte erscheinen dort, wo du gerade schreibst, mit optionaler Textüberarbeitung.',
+    welcomeLeadLinux:
+      'Taste drücken zum Starten, erneut drücken zum Beenden. Deine Worte landen in der Zwischenablage und können überall eingefügt werden, mit optionaler Textüberarbeitung.',
     start: 'Yap einrichten',
     engineTitle: 'Wie soll Yap transkribieren?',
     engineLead: 'Du kannst das jederzeit unter Engine ändern.',
@@ -360,12 +364,15 @@ export const de: Messages = {
     localLead: 'Das Modell wird einmal heruntergeladen und läuft dann komplett auf diesem Computer.',
     permissionsTitle: 'Zugriff erlauben',
     permissionsLead: 'Yap muss dich hören und in andere Apps einfügen können. Jeder Schalter aktualisiert sich hier live.',
+    permissionsLeadLinux:
+      'Yap muss dich hören. Unter Linux landet der Text in der Zwischenablage statt automatisch in andere Apps eingefügt zu werden, und GNOME fragt einmal, ob Yap das Diktierkürzel verwenden darf.',
     reopenHint:
       'Nachdem du die Eingabeüberwachung erlaubt hast, bietet macOS vielleicht an, Yap zu beenden und neu zu öffnen. Später reicht: Yap übernimmt die Berechtigung ohne Neustart.',
     skip: 'Vorerst überspringen',
     shortcutTitle: 'Wähl deine Taste',
     shortcutLead: 'Halte sie gedrückt, während du sprichst. Tipp zweimal für freihändiges Diktieren und noch einmal zum Beenden.',
-    shortcutLeadLinux: 'Drücken startet, erneut drücken beendet. GNOME fragt einmal, ob Yap die Taste verwenden darf.',
+    shortcutLeadLinux:
+      'Drücken startet, erneut drücken beendet. GNOME fragt einmal, ob Yap die Taste verwenden darf. Deine Worte landen in der Zwischenablage und können in jede App eingefügt werden.',
     tryTitle: 'Ausprobieren',
     finish: 'Yap verwenden',
     testerInactive: 'Die Tastenerkennung läuft noch nicht. Sieh im Schritt Zugriff nach.',
@@ -375,13 +382,14 @@ export const de: Messages = {
 
   tryIt: {
     hint: 'Klick in das Feld, halte {key} gedrückt, sag einen Satz und lass los.',
-    hintLinux: 'Klick in das Feld, drück {key}, sag einen Satz und drück {key} erneut.',
+    hintLinux:
+      'Klick in das Feld, drück {key}, sag einen Satz und drück {key} erneut. Unter Linux landet der Text in der Zwischenablage; füg ihn mit Strg+V in das Feld oder eine beliebige App ein.',
     placeholder: 'Hier landen deine Worte…',
   },
 
   permissions: {
     microphone: 'Mikrofon',
-    microphoneHint: 'Nimmt deine Stimme auf, solange du die Taste hältst.',
+    microphoneHint: 'Nimmt deine Stimme auf, solange ein Diktat läuft.',
     accessibility: 'Bedienungshilfen',
     accessibilityHint: 'Fügt den Text in die App ein, in der du schreibst, und erkennt die Taste.',
     inputMonitoring: 'Eingabeüberwachung',
@@ -401,7 +409,7 @@ export const de: Messages = {
     dictationKey: 'Diktiertaste',
     recordingHint: 'Drück die Taste oder Kombination. Escape bricht ab.',
     idleHint: 'Halten zum Sprechen, zweimal tippen für freihändig.',
-    idleHintLinux: 'Drücken startet die Aufnahme, erneut drücken beendet sie.',
+    idleHintLinux: 'Drücken startet die Aufnahme, erneut drücken beendet sie. Der Text landet in deiner Zwischenablage.',
     pressKey: 'Taste drücken…',
     needsCombination:
       'Ein globales Kürzel braucht eine reguläre Taste. Halte Strg, Alt oder Umschalt und drück eine Taste.',
@@ -553,6 +561,7 @@ export const de: Messages = {
     recordingUnfinished: 'Die Aufnahme konnte nicht abgeschlossen werden. Versuch es noch mal.',
     nothingHeard: 'Nichts gehört',
     nothingHeardDetail: 'Es war nichts zu hören. Halte die Taste etwas länger, während du sprichst.',
+    nothingHeardDetailLinux: 'Es war nichts zu hören. Sprich etwas länger und drück die Taste dann erneut zum Beenden.',
     noSpeech: 'In der Aufnahme wurde keine Sprache erkannt.',
     dictationFailed: 'Diktat fehlgeschlagen',
     doneIn: (time) => `Fertig in ${time}.`,
@@ -564,6 +573,7 @@ export const de: Messages = {
     inHistory: 'Der Text steht im Verlauf.',
     needsAccessibility: 'Schalte die Bedienungshilfen für Yap ein, damit Yap automatisch einfügt. Der Text liegt in der Zwischenablage.',
     pasteFailed: 'Das Einfügen ist fehlgeschlagen, der Text liegt in der Zwischenablage.',
+    pasteUnavailableLinux: 'Unter Linux darf Yap nicht in andere Apps einfügen. Der Text liegt in der Zwischenablage und wartet auf Strg+V.',
     noTarget: 'Kein Textfeld hatte den Fokus, deshalb liegt der Text in der Zwischenablage.',
     pastedAgain: 'Erneut eingefügt.',
     lastCopied: 'Dein letztes Diktat liegt in der Zwischenablage.',
