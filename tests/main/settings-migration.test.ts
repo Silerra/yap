@@ -243,6 +243,21 @@ describe('Linux hotkey safety', () => {
     });
   });
 
+  it('clears a stored copy-last shortcut that collides with the migrated Fn shortcut', () => {
+    withLinux(() => {
+      const linuxDefaults = createDefaultSettings();
+      const migrated = migrateSettings(
+        {
+          hotkey: { keyCode: 61, modifiers: 0, label: 'Right ⌥' },
+          copyLastShortcut: 'Control+Alt+Space',
+        },
+        linuxDefaults,
+      );
+      expect(migrated.hotkey).toEqual(DEFAULT_HOTKEY_LINUX);
+      expect(migrated.copyLastShortcut).toBe('');
+    });
+  });
+
   it('rejects updates that make copy-last or the dictation hotkey collide', () => {
     withLinux(() => {
       const linuxDefaults = createDefaultSettings();
