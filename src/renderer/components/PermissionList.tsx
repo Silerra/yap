@@ -70,10 +70,24 @@ export function PermissionList({ state, onState }: { state: AppState; onState: (
   const { permissions } = state;
   const missingRequired = rows.some((row) => !row.granted && !row.optional);
   const canRepair = state.platform === 'darwin' && state.isPackaged;
+  const linuxUnverified = state.platform === 'linux' && permissions.hotkeyActive && !permissions.hotkeyVerified;
+  const listenerDetail = permissions.hotkeyActive
+    ? linuxUnverified
+      ? permissions.hotkeyError === 'unverified'
+        ? t.hotkey.errors.unverified
+        : t.permissions.listenerUnverified(hotkeyLabel(state.settings.hotkey, t.keys))
+      : t.permissions.listenerReacting(hotkeyLabel(state.settings.hotkey, t.keys))
+    : permissions.hotkeyError
+      ? t.hotkey.errors[permissions.hotkeyError]
+      : t.permissions.listenerWaiting;
 
   const request = (kind: PermissionKind) =>
     run(kind, async () => {
       onState(await window.yap.requestPermission(kind));
+    });
+  const retryHotkey = () =>
+    run('rebind', async () => {
+      onState(await window.yap.rebindHotkey());
     });
 
   return (
@@ -103,25 +117,26 @@ export function PermissionList({ state, onState }: { state: AppState; onState: (
         </div>
       ))}
 
-      {permissions.nativePermissionsRequired && (
-        <div className={`permission-row permission-row-status${permissions.hotkeyActive ? ' permission-row-ok' : ''}`}>
+      {(permissions.nativePermissionsRequired || state.platform === 'linux') && (
+        <div className={`permission-row permission-row-status${permissions.hotkeyActive && !linuxUnverified ? ' permission-row-ok' : ''}`}>
           <span className="permission-icon">
             <Icon name="zap" size={18} />
           </span>
           <div className="permission-text">
             <strong>{t.permissions.listener}</strong>
-            <span>
-              {permissions.hotkeyActive
-                ? t.permissions.listenerReacting(hotkeyLabel(state.settings.hotkey, t.keys))
-                : permissions.hotkeyError
-                  ? t.hotkey.errors[permissions.hotkeyError]
-                  : t.permissions.listenerWaiting}
-            </span>
+            <span>{listenerDetail}</span>
           </div>
-          {permissions.hotkeyActive ? (
+          {state.platform === 'linux' && (!permissions.hotkeyActive || linuxUnverified) && (
+            <Button size="sm" variant="secondary" busy={busy === 'rebind'} onClick={() => void retryHotkey()}>
+              {busy === 'rebind' ? t.permissions.rebinding : t.permissions.rebind}
+            </Button>
+          )}
+          {permissions.hotkeyActive && !linuxUnverified ? (
             <Chip tone="success" icon="check">
               {t.common.active}
             </Chip>
+          ) : linuxUnverified ? (
+            <Chip tone="warning">{t.common.unverified}</Chip>
           ) : (
             <Chip tone="warning">{t.common.inactive}</Chip>
           )}

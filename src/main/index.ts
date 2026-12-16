@@ -720,6 +720,11 @@ async function bootstrap(): Promise<void> {
       await permissions.repair();
       return getState();
     },
+    rebindHotkey: async () => {
+      await bridge.rebind(settings.hotkey).catch((error) => console.warn('[yap] rebind failed:', error));
+      await permissions.refresh();
+      return getState();
+    },
     refreshPermissions: async () => {
       await permissions.refresh();
       await refreshFnKeyAction();

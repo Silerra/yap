@@ -25,6 +25,7 @@ export const de: Messages = {
     replace: 'Ersetzen',
     active: 'Aktiv',
     inactive: 'Inaktiv',
+    unverified: 'Unbestätigt',
     groqCloud: 'Groq Cloud',
     onThisMac: 'Auf diesem Mac',
     onThisPC: 'Auf diesem PC',
@@ -398,7 +399,10 @@ export const de: Messages = {
     inputMonitoringGranted: 'Damit erkennt Yap die Taste rein passiv.',
     listener: 'Tastenerkennung',
     listenerReacting: (key) => `Reagiert auf ${key}.`,
+    listenerUnverified: (key) => `Drück ${key} einmal, um das Kürzel zu bestätigen. Wenn nichts passiert, versuch es erneut.`,
     listenerWaiting: 'Wartet auf Berechtigungen.',
+    rebind: 'Kürzel erneut versuchen',
+    rebinding: 'Wird erneut versucht…',
     hint: 'macOS öffnet die Systemeinstellungen. Schalte Yap in der Liste ein, der Status hier aktualisiert sich von selbst.',
     repairHint: 'Schon eingeschaltet und es fehlt trotzdem? Ein Update kann einen veralteten Eintrag hinterlassen.',
     repair: 'Berechtigungen reparieren',
@@ -438,6 +442,8 @@ export const de: Messages = {
       'fn-unsupported': 'Die fn-Taste gibt es unter Windows nicht. Wähl eine andere Diktiertaste.',
       'key-unsupported': 'Diese Taste kann keine Diktiertaste sein. Wähl eine andere.',
       'listener-failed': 'Die Tastenerkennung konnte nicht starten.',
+      unverified:
+        'Das Kürzel hat noch nicht reagiert. Drück es einmal; wenn nichts passiert, versuch das Kürzel erneut oder wähl eine andere Taste.',
       stopped: 'Die Tastenerkennung wurde beendet.',
       unsupported: 'Auf diesem System gibt es keine globale Tastenerkennung.',
     },
@@ -505,6 +511,10 @@ export const de: Messages = {
     microphone: { title: 'Erlaube das Mikrofon', detail: 'Yap kann dich noch nicht hören.' },
     accessibility: { title: 'Erlaube die Bedienungshilfen', detail: 'Ohne sie kann Yap kopieren, aber nicht einfügen.' },
     hotkey: { title: 'Starte die Tastenerkennung', detail: 'Die Taste reagiert noch nicht.' },
+    hotkeyUnverified: {
+      title: 'Kürzel bestätigen',
+      detail: 'Drück die Diktiertaste einmal. Wenn nichts passiert, versuch das Kürzel erneut.',
+    },
   },
 
   overlay: {

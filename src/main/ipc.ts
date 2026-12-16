@@ -40,6 +40,7 @@ export interface IpcController {
   requestPermission(kind: PermissionKind): Promise<AppState>;
   openPermissionSettings(kind: PermissionKind): Promise<void>;
   repairPermissions(): Promise<AppState>;
+  rebindHotkey(): Promise<AppState>;
   refreshPermissions(): Promise<AppState>;
   openKeyboardSettings(): Promise<void>;
   chooseStorage(): Promise<AppState>;
@@ -121,6 +122,7 @@ export function registerIpcHandlers(controller: IpcController): void {
     controller.openPermissionSettings(requirePermissionKind(kind)),
   );
   handle('permissions:repair', () => controller.repairPermissions());
+  handle('permissions:rebindHotkey', () => controller.rebindHotkey());
   handle('permissions:refresh', () => controller.refreshPermissions());
   handle('system:openKeyboardSettings', () => controller.openKeyboardSettings());
 

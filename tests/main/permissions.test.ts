@@ -125,3 +125,23 @@ describe('PermissionsService.request', () => {
     expect(electron.opened).toEqual(['x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone']);
   });
 });
+
+describe('PermissionsService.listener', () => {
+  it('marks a portal binding unverified until the shortcut activates', () => {
+    const svc = service();
+
+    bridge.emit('listener', { active: true, mode: 'listen-only', error: null, verified: false });
+    expect(svc.get()).toMatchObject({ hotkeyActive: true, hotkeyVerified: false, hotkeyError: null });
+
+    bridge.emit('listener', { active: true, mode: 'listen-only', error: null, verified: true });
+    expect(svc.get()).toMatchObject({ hotkeyActive: true, hotkeyVerified: true, hotkeyError: null });
+  });
+
+  it('keeps a timed-out binding active and reports it as unverified', () => {
+    const svc = service();
+
+    bridge.emit('listener', { active: true, mode: 'listen-only', error: 'unverified', verified: false });
+
+    expect(svc.get()).toMatchObject({ hotkeyActive: true, hotkeyVerified: false, hotkeyError: 'unverified' });
+  });
+});

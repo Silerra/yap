@@ -109,6 +109,7 @@ export type HotkeyErrorCode =
   | 'fn-unsupported'
   | 'key-unsupported'
   | 'listener-failed'
+  | 'unverified'
   | 'stopped'
   | 'unsupported';
 
@@ -120,6 +121,8 @@ export interface PermissionsState {
   inputMonitoring: boolean;
   /** The global hotkey listener is running. This is the ground truth for hotkey capability. */
   hotkeyActive: boolean;
+  /** True once the listener verified the shortcut; Linux waits for the first activation. */
+  hotkeyVerified: boolean;
   hotkeyError: HotkeyErrorCode | null;
   /** macOS needs Accessibility and Input Monitoring, Windows does not. */
   nativePermissionsRequired: boolean;

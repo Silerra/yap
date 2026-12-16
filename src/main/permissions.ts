@@ -93,6 +93,7 @@ export class PermissionsService {
       accessibility: !isMac,
       inputMonitoring: !isMac,
       hotkeyActive: false,
+      hotkeyVerified: false,
       hotkeyError: null,
       nativePermissionsRequired: isMac,
     };
@@ -129,7 +130,13 @@ export class PermissionsService {
   }
 
   private applyListener(status: ListenerStatus): void {
-    this.set({ ...this.state, hotkeyActive: status.active, hotkeyError: status.active ? null : status.error });
+    const verified = status.verified ?? status.active;
+    this.set({
+      ...this.state,
+      hotkeyActive: status.active,
+      hotkeyVerified: status.active && verified,
+      hotkeyError: status.error,
+    });
     this.watchForStuckListener();
   }
 
@@ -172,13 +179,15 @@ export class PermissionsService {
       // Keep the last known values while the helper restarts.
     }
     const listener = this.bridge.getListenerStatus();
+    const verified = listener.verified ?? listener.active;
     this.set({
       ...this.state,
       microphone,
       accessibility: native?.accessibility ?? this.state.accessibility,
       inputMonitoring: native?.inputMonitoring ?? this.state.inputMonitoring,
       hotkeyActive: listener.active,
-      hotkeyError: listener.active ? null : listener.error,
+      hotkeyVerified: listener.active && verified,
+      hotkeyError: listener.error,
     });
     return this.state;
   }

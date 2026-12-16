@@ -31,6 +31,7 @@ export const en = {
     replace: 'Replace',
     active: 'Active',
     inactive: 'Inactive',
+    unverified: 'Unverified',
     groqCloud: 'Groq cloud',
     onThisMac: 'On this Mac',
     onThisPC: 'On this PC',
@@ -409,7 +410,10 @@ export const en = {
     inputMonitoringGranted: 'Lets Yap watch the shortcut passively.',
     listener: 'Shortcut listener',
     listenerReacting: (key: string) => `Reacting to ${key}.`,
+    listenerUnverified: (key: string) => `Press ${key} once to confirm the shortcut. If nothing happens, retry.`,
     listenerWaiting: 'Waiting for permissions.',
+    rebind: 'Retry shortcut',
+    rebinding: 'Retrying…',
     hint: 'macOS opens System Settings. Switch Yap on in the list, the status here updates by itself.',
     repairHint: 'Switched on already and still missing? An update can leave an outdated entry behind.',
     repair: 'Repair permissions',
@@ -451,6 +455,8 @@ export const en = {
       'fn-unsupported': 'The fn key is not available on Windows. Choose a different dictation key.',
       'key-unsupported': 'This key cannot be the dictation key. Choose a different one.',
       'listener-failed': 'The shortcut listener could not start.',
+      unverified:
+        'The shortcut has not reacted yet. Press it once; if nothing happens, retry the shortcut or choose another key.',
       stopped: 'The shortcut listener stopped.',
       unsupported: 'There is no global shortcut support on this system.',
     } satisfies Record<HotkeyErrorCode, string>,
@@ -520,6 +526,7 @@ export const en = {
     microphone: { title: 'Allow the microphone', detail: 'Yap cannot hear you yet.' },
     accessibility: { title: 'Allow Accessibility', detail: 'Without it Yap can copy, but not paste.' },
     hotkey: { title: 'Start the shortcut listener', detail: 'The shortcut does not react yet.' },
+    hotkeyUnverified: { title: 'Confirm the shortcut', detail: 'Press the dictation key once. If nothing happens, retry.' },
   },
 
   overlay: {

@@ -30,13 +30,18 @@ export function findIssues(state: AppState, t: Messages): Issue[] {
   if (permissions.nativePermissionsRequired && !permissions.accessibility) {
     issues.push({ key: 'ax', ...t.issues.accessibility, ...toSettings });
   }
-  if (permissions.nativePermissionsRequired && !permissions.hotkeyActive) {
+  const linuxHotkeyVisible = state.platform === 'linux' && !permissions.hotkeyActive;
+  const linuxHotkeyUnverified =
+    state.platform === 'linux' && permissions.hotkeyActive && permissions.hotkeyError === 'unverified';
+  if ((permissions.nativePermissionsRequired && !permissions.hotkeyActive) || linuxHotkeyVisible) {
     issues.push({
       key: 'hotkey',
       title: t.issues.hotkey.title,
       detail: permissions.hotkeyError ? t.hotkey.errors[permissions.hotkeyError] : t.issues.hotkey.detail,
       ...toSettings,
     });
+  } else if (linuxHotkeyUnverified) {
+    issues.push({ key: 'hotkey', ...t.issues.hotkeyUnverified, ...toSettings });
   }
   return issues;
 }

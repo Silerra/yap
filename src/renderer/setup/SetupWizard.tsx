@@ -45,6 +45,8 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
   const next = () => goTo(STEPS[Math.min(STEPS.length - 1, index + 1)]);
   const back = () => goTo(STEPS[Math.max(0, index - 1)]);
   const { busy, error, run } = useAction();
+  const retryHotkey = () =>
+    void run('rebind', async () => onState(await window.yap.rebindHotkey()));
 
   // Leaving early is fine: History lists whatever still needs a fix.
   const leave = (label: string) =>
@@ -142,12 +144,37 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
             <h1 className="setup-title">{t.setup.shortcutTitle}</h1>
             <p className="setup-lead">{state.platform === 'linux' ? t.setup.shortcutLeadLinux : t.setup.shortcutLead}</p>
             <HotkeySettings state={state} onSave={(hotkey) => void run('hotkey', async () => onState(await window.yap.updateSettings({ hotkey })))} />
-            {!state.permissions.hotkeyActive && (
-              <Notice tone="warning">
+            {state.platform === 'linux' && state.permissions.hotkeyActive && !state.permissions.hotkeyVerified ? (
+              <Notice
+                tone="warning"
+                action={
+                  <Button size="sm" busy={busy === 'rebind'} onClick={retryHotkey}>
+                    {busy === 'rebind' ? t.permissions.rebinding : t.permissions.rebind}
+                  </Button>
+                }
+              >
+                {state.permissions.hotkeyError === 'unverified'
+                  ? t.hotkey.errors.unverified
+                  : t.permissions.listenerUnverified(hotkeyLabel(state.settings.hotkey, t.keys))}
+              </Notice>
+            ) : !state.permissions.hotkeyActive && (
+              <Notice
+                tone="warning"
+                action={
+                  state.platform === 'linux' ? (
+                    <Button size="sm" busy={busy === 'rebind'} onClick={retryHotkey}>
+                      {busy === 'rebind' ? t.permissions.rebinding : t.permissions.rebind}
+                    </Button>
+                  ) : undefined
+                }
+              >
                 {t.hotkey.errors[state.permissions.hotkeyError ?? 'listener-failed']}
               </Notice>
             )}
-            <HotkeyTester state={state} />
+            <HotkeyTester
+              key={`${state.settings.hotkey.keyCode}:${state.settings.hotkey.modifiers}`}
+              state={state}
+            />
             <SetupNav onBack={back}>
               <Button variant="primary" onClick={next}>
                 {t.common.continue}

@@ -65,6 +65,7 @@ const permissions: PermissionsState = {
   accessibility: true,
   inputMonitoring: true,
   hotkeyActive: true,
+  hotkeyVerified: true,
   hotkeyError: null,
   nativePermissionsRequired: true,
 };

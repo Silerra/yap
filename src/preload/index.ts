@@ -61,6 +61,7 @@ const api = {
   requestPermission: (kind: PermissionKind) => ipcRenderer.invoke('permissions:request', kind) as Promise<AppState>,
   openPermissionSettings: (kind: PermissionKind) => ipcRenderer.invoke('permissions:openSettings', kind) as Promise<void>,
   repairPermissions: () => ipcRenderer.invoke('permissions:repair') as Promise<AppState>,
+  rebindHotkey: () => ipcRenderer.invoke('permissions:rebindHotkey') as Promise<AppState>,
   refreshPermissions: () => ipcRenderer.invoke('permissions:refresh') as Promise<AppState>,
   openKeyboardSettings: () => ipcRenderer.invoke('system:openKeyboardSettings') as Promise<void>,
 

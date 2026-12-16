@@ -1,9 +1,9 @@
 import { globalShortcut } from 'electron';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LinuxBridge } from '../../src/main/native/linux';
 import { DEFAULT_HOTKEY_LINUX, FN_HOTKEY, MODIFIER_FLAGS, RIGHT_ALT_HOTKEY } from '../../src/shared/hotkeys';
-import type { HotkeySignal } from '../../src/main/native/bridge';
+import type { HotkeySignal, ListenerStatus } from '../../src/main/native/bridge';
 
 const shortcuts = globalShortcut as typeof globalShortcut & {
   __trigger: (accelerator: string) => void;
@@ -28,7 +28,7 @@ describe('LinuxBridge', () => {
     const bridge = new LinuxBridge();
     const status = await bridge.listen(DEFAULT_HOTKEY_LINUX);
 
-    expect(status).toEqual({ active: true, mode: 'listen-only', error: null });
+    expect(status).toEqual({ active: true, mode: 'listen-only', error: null, verified: false });
     expect(bridge.getListenerStatus()).toEqual(status);
     expect(shortcuts.__registered()).toEqual(['Control+Alt+Space']);
   });
@@ -42,6 +42,61 @@ describe('LinuxBridge', () => {
     shortcuts.__trigger('Control+Alt+Space');
 
     expect(signals).toEqual([{ type: 'toggle' }, { type: 'toggle' }]);
+  });
+
+  it('stays unverified until the portal reports an activation', async () => {
+    const bridge = new LinuxBridge();
+    const updates: ListenerStatus[] = [];
+    bridge.on('listener', (status) => updates.push(status));
+
+    const status = await bridge.listen(DEFAULT_HOTKEY_LINUX);
+    expect(status).toMatchObject({ active: true, error: null, verified: false });
+
+    shortcuts.__trigger('Control+Alt+Space');
+    expect(bridge.getListenerStatus()).toMatchObject({ active: true, error: null, verified: true });
+    expect(updates.at(-1)).toMatchObject({ active: true, error: null, verified: true });
+  });
+
+  it('asks for a retry when no activation arrives during the verification window', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new LinuxBridge(1_000);
+      const updates: ListenerStatus[] = [];
+      bridge.on('listener', (status) => updates.push(status));
+      await bridge.listen(DEFAULT_HOTKEY_LINUX);
+
+      vi.advanceTimersByTime(1_000);
+
+      expect(bridge.getListenerStatus()).toEqual({
+        active: true,
+        mode: 'listen-only',
+        error: 'unverified',
+        verified: false,
+      });
+      expect(updates.at(-1)?.error).toBe('unverified');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels the verification timeout once the shortcut fires', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new LinuxBridge(1_000);
+      await bridge.listen(DEFAULT_HOTKEY_LINUX);
+      shortcuts.__trigger('Control+Alt+Space');
+
+      vi.advanceTimersByTime(1_000);
+
+      expect(bridge.getListenerStatus()).toEqual({
+        active: true,
+        mode: 'listen-only',
+        error: null,
+        verified: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('replaces the previous accelerator when the key changes', async () => {
@@ -100,7 +155,7 @@ describe('LinuxBridge', () => {
       shortcuts.__reset();
       const bridge = new LinuxBridge();
       const status = await bridge.listen(hotkey);
-      expect(status, accelerator).toEqual({ active: true, mode: 'listen-only', error: null });
+      expect(status, accelerator).toEqual({ active: true, mode: 'listen-only', error: null, verified: false });
       expect(shortcuts.__registered(), accelerator).toEqual([accelerator]);
     }
   });
@@ -112,6 +167,68 @@ describe('LinuxBridge', () => {
 
     expect(status).toEqual({ active: false, mode: null, error: 'listener-failed' });
     expect(bridge.getListenerStatus().active).toBe(false);
+  });
+
+  it('keeps the last working shortcut when a replacement fails synchronously', async () => {
+    const bridge = new LinuxBridge();
+    const signals = collectSignals(bridge);
+    await bridge.listen(DEFAULT_HOTKEY_LINUX);
+
+    shortcuts.__failRegistration(true);
+    const failed = await bridge.listen({
+      keyCode: 40,
+      modifiers: MODIFIER_FLAGS.control | MODIFIER_FLAGS.option,
+      label: 'Ctrl+Alt+K',
+    });
+
+    expect(failed).toEqual({ active: false, mode: null, error: 'listener-failed' });
+    expect(shortcuts.__registered()).toEqual(['Control+Alt+Space']);
+    shortcuts.__trigger('Control+Alt+Space');
+    expect(signals).toEqual([{ type: 'toggle' }]);
+
+    shortcuts.__failRegistration(false);
+    const retried = await bridge.rebind({
+      keyCode: 40,
+      modifiers: MODIFIER_FLAGS.control | MODIFIER_FLAGS.option,
+      label: 'Ctrl+Alt+K',
+    });
+    expect(retried).toEqual({ active: true, mode: 'listen-only', error: null, verified: false });
+    expect(shortcuts.__registered()).toEqual(['Control+Alt+K']);
+    shortcuts.__trigger('Control+Alt+Space');
+    shortcuts.__trigger('Control+Alt+K');
+    expect(signals).toEqual([{ type: 'toggle' }, { type: 'toggle' }]);
+  });
+
+  it('keeps the old shortcut when a replacement is refused as unsafe', async () => {
+    const bridge = new LinuxBridge();
+    const signals = collectSignals(bridge);
+    await bridge.listen(DEFAULT_HOTKEY_LINUX);
+
+    const status = await bridge.listen({ keyCode: 0, modifiers: 0, label: 'A' });
+
+    expect(status).toEqual({ active: false, mode: null, error: 'key-unsupported' });
+    expect(shortcuts.__registered()).toEqual(['Control+Alt+Space']);
+    shortcuts.__trigger('Control+Alt+Space');
+    expect(signals).toEqual([{ type: 'toggle' }]);
+  });
+
+  it('rebinds the same shortcut for a retry after an unverified binding', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new LinuxBridge(1_000);
+      await bridge.listen(DEFAULT_HOTKEY_LINUX);
+      vi.advanceTimersByTime(1_000);
+      expect(bridge.getListenerStatus().error).toBe('unverified');
+
+      const retried = await bridge.rebind(DEFAULT_HOTKEY_LINUX);
+      expect(retried).toEqual({ active: true, mode: 'listen-only', error: null, verified: false });
+      expect(shortcuts.__registered()).toEqual(['Control+Alt+Space']);
+
+      shortcuts.__trigger('Control+Alt+Space');
+      expect(bridge.getListenerStatus()).toMatchObject({ verified: true, error: null });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('re-registers the same key on restart, so a failed portal bind can recover', async () => {
