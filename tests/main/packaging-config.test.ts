@@ -256,6 +256,13 @@ describe('electron-builder packaging file patterns', () => {
     expect(filter(path.join(repoRoot, 'node_modules/@img/colour/index.js'), fakeFileStat)).toBe(true);
   });
 
+  it('grants the Snap build audio recording alongside the default plugs', () => {
+    const config = loadMergedBuildConfig();
+    const snap = config.snap as { plugs?: unknown } | undefined;
+    expect(Array.isArray(snap?.plugs)).toBe(true);
+    expect(snap?.plugs).toEqual(expect.arrayContaining(['default', 'audio-record']));
+  });
+
   it('explicitly unpacks transcribe-cpp, koffi, @koromix, and onnxruntime-node binaries', () => {
     const config = loadMergedBuildConfig();
     const matchers = getFileMatchers(config, 'asarUnpack', repoRoot, {
