@@ -489,7 +489,13 @@ describe('DictationEngine', () => {
 
       settings = { ...settings, hotkey: { keyCode: 61, modifiers: 0, label: 'Right Option (⌥)' } };
       engine.refreshStatus();
-      expect(statuses.at(-1)).toMatchObject({ phase: 'idle', title: 'Bereit', detail: 'Halte Rechte Wahltaste (⌥) gedrückt, um zu diktieren.' });
+      expect(statuses.at(-1)).toMatchObject({
+        phase: 'idle',
+        title: 'Bereit',
+        detail: process.platform === 'linux'
+          ? de.status.pressToDictate(hotkeyLabel(settings.hotkey, de.keys))
+          : de.status.holdToDictate(hotkeyLabel(settings.hotkey, de.keys)),
+      });
       engine.handleHotkey({ type: 'down' });
       await flush();
       expect(statuses.at(-1)).toMatchObject({
