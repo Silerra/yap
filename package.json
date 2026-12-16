@@ -49,9 +49,6 @@
       "!dist/**/*.map",
       "package.json",
       "!**/node_modules/onnxruntime-web/**",
-      "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**",
-      "!**/node_modules/@transcribe-cpp/linux-*/**",
-      "!**/node_modules/@koromix/koffi-linux-*/**",
       "!**/node_modules/@koromix/koffi-freebsd-*/**",
       "!**/node_modules/@koromix/koffi-openbsd-*/**",
       "!**/node_modules/@koromix/koffi-android-*/**",
@@ -70,6 +67,7 @@
     "asarUnpack": [
       "node_modules/@transcribe-cpp/**",
       "node_modules/@koromix/**",
+      "node_modules/@img/**",
       "node_modules/koffi/**",
       "node_modules/onnxruntime-node/bin/**"
     ],
@@ -116,7 +114,10 @@
         "!**/node_modules/@img/sharp-darwin-!(${arch})/**",
         "!**/node_modules/@img/sharp-libvips-darwin-!(${arch})/**",
         "!**/node_modules/@transcribe-cpp/win32-*/**",
-        "!**/node_modules/@koromix/koffi-win32-*/**"
+        "!**/node_modules/@koromix/koffi-win32-*/**",
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+        "!**/node_modules/@transcribe-cpp/linux-*/**",
+        "!**/node_modules/@koromix/koffi-linux-*/**"
       ],
       "identity": null,
       "extraResources": [
@@ -149,12 +150,38 @@
         "!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
         "!**/node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
         "!**/node_modules/@transcribe-cpp/darwin-*/**",
-        "!**/node_modules/@koromix/koffi-darwin-*/**"
+        "!**/node_modules/@koromix/koffi-darwin-*/**",
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+        "!**/node_modules/@transcribe-cpp/linux-*/**",
+        "!**/node_modules/@koromix/koffi-linux-*/**"
       ]
     },
     "linux": {
       "executableName": "ai.yap.Yap",
-      "category": "Utility"
+      "category": "Utility",
+      "files": [
+        "dist/**/*",
+        "!dist/**/*.map",
+        "package.json",
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/win32/**",
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+        "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/!(${arch})/**",
+        "!**/node_modules/@transcribe-cpp/!(linux-${arch}-*)/**",
+        "!**/node_modules/@transcribe-cpp/darwin-*/**",
+        "!**/node_modules/@transcribe-cpp/win32-*/**",
+        "!**/node_modules/@koromix/koffi-linux-!(${arch})/**",
+        "!**/node_modules/@koromix/koffi-!(linux-${arch})/**",
+        "!**/node_modules/@img/sharp-darwin-*/**",
+        "!**/node_modules/@img/sharp-win32-*/**",
+        "!**/node_modules/@img/sharp-freebsd-*/**",
+        "!**/node_modules/@img/sharp-linux-!(${arch})/**",
+        "!**/node_modules/@img/sharp-linuxmusl-*/**",
+        "!**/node_modules/@img/sharp-wasm32/**",
+        "!**/node_modules/@img/sharp-webcontainers-*/**",
+        "!**/node_modules/@img/sharp-libvips-darwin-*/**",
+        "!**/node_modules/@img/sharp-libvips-linux-!(${arch})/**",
+        "!**/node_modules/@img/sharp-libvips-linuxmusl-*/**"
+      ]
     },
     "nsis": {
       "oneClick": false,

@@ -30,6 +30,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
+      - name: Package Linux app directory
+        run: npx electron-builder --linux --x64 --dir --publish never
+
+      - name: Packaged Linux runtime smoke test
+        run: |
+          ELECTRON_RUN_AS_NODE=1 ./release/linux-unpacked/ai.yap.Yap scripts/verify-linux-runtime.cjs release/linux-unpacked
+
       - name: End-to-end dictation test
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)

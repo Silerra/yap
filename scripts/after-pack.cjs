@@ -148,9 +148,55 @@ function verifyWindowsPackage(context) {
   console.log('[afterPack] Verified Windows app archive, native helper, and unpacked native modules.');
 }
 
+function verifyLinuxPackage(context) {
+  const resourcesDir = path.join(context.appOutDir, 'resources');
+  assertCleanArchive(path.join(resourcesDir, 'app.asar'));
+
+  const arch = require('builder-util').Arch[context.arch];
+  if (!['arm64', 'x64'].includes(arch)) throw new Error(`Unsupported Linux architecture: ${arch}`);
+
+  const modules = path.join(resourcesDir, 'app.asar.unpacked', 'node_modules');
+  const provider = `linux-${arch}-cpu-vulkan`;
+  const requiredFiles = [
+    path.join(context.appOutDir, context.packager.executableName),
+    path.join(resourcesDir, 'app.asar'),
+    path.join(modules, '@transcribe-cpp', provider, 'libtranscribe.so'),
+    path.join(modules, '@transcribe-cpp', provider, 'contract.json'),
+    path.join(modules, '@koromix', `koffi-linux-${arch}`, `linux_${arch}`, 'koffi.node'),
+    path.join(modules, 'onnxruntime-node', 'bin', 'napi-v6', 'linux', arch, 'onnxruntime_binding.node'),
+    path.join(modules, 'onnxruntime-node', 'bin', 'napi-v6', 'linux', arch, 'libonnxruntime.so.1'),
+  ];
+
+  for (const file of requiredFiles) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`[afterPack] Missing required Linux package file: ${path.relative(context.appOutDir, file)}`);
+    }
+  }
+
+  const onnxRoot = path.join(modules, 'onnxruntime-node', 'bin', 'napi-v6');
+  const otherArch = arch === 'x64' ? 'arm64' : 'x64';
+  for (const unexpected of [
+    path.join(onnxRoot, 'linux', otherArch),
+    path.join(onnxRoot, 'win32'),
+    path.join(onnxRoot, 'darwin'),
+    path.join(modules, '@transcribe-cpp', `linux-${otherArch}-cpu-vulkan`),
+    path.join(modules, '@koromix', `koffi-linux-${otherArch}`),
+  ]) {
+    if (fs.existsSync(unexpected)) {
+      throw new Error(`[afterPack] Unexpected non-matching native binaries in ${arch} Linux package: ${path.relative(context.appOutDir, unexpected)}`);
+    }
+  }
+
+  console.log('[afterPack] Verified Linux app archive and unpacked native modules.');
+}
+
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName === 'win32') {
     verifyWindowsPackage(context);
+    return;
+  }
+  if (context.electronPlatformName === 'linux') {
+    verifyLinuxPackage(context);
     return;
   }
   if (context.electronPlatformName !== 'darwin') return;

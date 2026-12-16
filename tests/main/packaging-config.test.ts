@@ -77,7 +77,7 @@ function matchesAny(matchers: FileMatcherLike[], relPath: string): boolean {
 }
 
 describe('electron-builder packaging file patterns', () => {
-  for (const platform of ['win', 'mac'] as const) {
+  for (const platform of ['win', 'mac', 'linux'] as const) {
     it(`packs only dist (without source maps) and package.json into app.asar on ${platform}`, () => {
       const config = loadMergedBuildConfig();
       const platformConfig = config[platform] as Record<string, unknown>;
@@ -147,7 +147,9 @@ describe('electron-builder packaging file patterns', () => {
       'node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/onnxruntime_binding.node',
       'node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node',
       'node_modules/@transcribe-cpp/darwin-arm64-metal/libtranscribe.dylib',
+      'node_modules/@transcribe-cpp/linux-x64-cpu-vulkan/libtranscribe.so',
       'node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node',
+      'node_modules/@koromix/koffi-linux-x64/linux_x64/koffi.node',
       'node_modules/onnxruntime-web/dist/ort.min.js',
     ]) {
       expect(winFilter(path.join(repoRoot, excluded), fakeFileStat), `win should exclude ${excluded}`).toBe(false);
@@ -174,6 +176,60 @@ describe('electron-builder packaging file patterns', () => {
     expect(
       macFilter(path.join(repoRoot, 'node_modules/@transcribe-cpp/win32-x64-cpu-vulkan/transcribe.dll'), fakeFileStat),
     ).toBe(false);
+    expect(
+      macFilter(path.join(repoRoot, 'node_modules/@transcribe-cpp/linux-x64-cpu-vulkan/libtranscribe.so'), fakeFileStat),
+    ).toBe(false);
+    expect(
+      macFilter(path.join(repoRoot, 'node_modules/@koromix/koffi-linux-x64/linux_x64/koffi.node'), fakeFileStat),
+    ).toBe(false);
+    expect(
+      macFilter(path.join(repoRoot, 'node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node'), fakeFileStat),
+    ).toBe(false);
+  });
+
+  it.each(['arm64', 'x64'])('ships only matching native modules in the %s Linux app', (arch) => {
+    const config = loadMergedBuildConfig();
+    const filter = getNodeModuleFileMatcher(
+      repoRoot,
+      repoRoot,
+      (s) => s.replaceAll('${arch}', arch),
+      config.linux as Record<string, unknown>,
+      createMockPackager(config).info,
+    ).createFilter();
+    const other = arch === 'x64' ? 'arm64' : 'x64';
+
+    for (const file of [
+      `@transcribe-cpp/linux-${arch}-cpu-vulkan/libtranscribe.so`,
+      `@transcribe-cpp/linux-${arch}-cpu-vulkan/contract.json`,
+      `@koromix/koffi-linux-${arch}/linux_${arch}/koffi.node`,
+      `onnxruntime-node/bin/napi-v6/linux/${arch}/onnxruntime_binding.node`,
+      `onnxruntime-node/bin/napi-v6/linux/${arch}/libonnxruntime.so.1`,
+      `@img/sharp-linux-${arch}/lib/sharp.node`,
+      `@img/sharp-libvips-linux-${arch}/lib/libvips.so.42`,
+    ]) {
+      expect(filter(path.join(repoRoot, 'node_modules', file), fakeFileStat), file).toBe(true);
+    }
+
+    for (const file of [
+      `@transcribe-cpp/linux-${other}-cpu-vulkan/libtranscribe.so`,
+      `@koromix/koffi-linux-${other}/linux_${other}/koffi.node`,
+      `onnxruntime-node/bin/napi-v6/linux/${other}/onnxruntime_binding.node`,
+      'onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node',
+      'onnxruntime-node/bin/napi-v6/darwin/arm64/onnxruntime_binding.node',
+      '@transcribe-cpp/win32-x64-cpu-vulkan/transcribe.dll',
+      '@transcribe-cpp/darwin-arm64-metal/libtranscribe.dylib',
+      '@koromix/koffi-win32-x64/win32_x64/koffi.node',
+      '@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node',
+      '@img/sharp-darwin-arm64/lib/sharp.node',
+      '@img/sharp-win32-x64/lib/sharp.node',
+      '@img/sharp-linuxmusl-x64/lib/sharp.node',
+      '@img/sharp-libvips-linuxmusl-x64/lib/libvips.so.42',
+      '@img/sharp-linux-arm/lib/sharp.node',
+      'onnxruntime-web/dist/ort.min.js',
+    ]) {
+      expect(filter(path.join(repoRoot, 'node_modules', file), fakeFileStat), `linux/${arch} should exclude ${file}`).toBe(false);
+    }
+    expect(filter(path.join(repoRoot, 'node_modules/@img/colour/index.js'), fakeFileStat)).toBe(true);
   });
 
   it.each(['arm64', 'x64'])('ships only matching native modules in the %s Mac app', (arch) => {
@@ -214,6 +270,7 @@ describe('electron-builder packaging file patterns', () => {
     for (const unpacked of [
       'node_modules/@transcribe-cpp/win32-x64-cpu-vulkan/transcribe.dll',
       'node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node',
+      'node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so.8.18.7',
       'node_modules/koffi/index.cjs',
       'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll',
     ]) {
