@@ -65,6 +65,15 @@ describe('stored accelerators', () => {
     expect(isValidAccelerator(accelerator)).toBe(true);
   });
 
+  it('reject bare keys and combinations that are too weak for a global shortcut', () => {
+    expect(isValidAccelerator('A')).toBe(false);
+    expect(isValidAccelerator('Space')).toBe(false);
+    expect(isValidAccelerator('Control+A')).toBe(false);
+    expect(isValidAccelerator('Alt+Shift+A')).toBe(false);
+    expect(isValidAccelerator('F13')).toBe(true);
+    expect(isValidAccelerator('Control+Alt+Space')).toBe(true);
+  });
+
   it('reject anything Yap would not have written', () => {
     expect(isValidAccelerator('Alt+Control+6')).toBe(false);
     expect(isValidAccelerator('Control+Control+6')).toBe(false);

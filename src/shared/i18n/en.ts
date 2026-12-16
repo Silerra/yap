@@ -416,6 +416,10 @@ export const en = {
     pressKey: 'Press a key…',
     needsCombination:
       'A global shortcut needs a regular key. Hold Ctrl, Alt or Shift and press a key.',
+    tooTight:
+      'Use at least two of Ctrl, Alt, Shift, Win, one of them Ctrl or Win, or a function key.',
+    copyLastConflict:
+      'The copy-last dictation shortcut already uses this combination. Pick another or change that shortcut first.',
     useFn: 'Use the fn key',
     useFnHint: 'Hold fn (🌐) to dictate. Works on every Mac keyboard.',
     keyboardSettings: 'Keyboard Settings',
@@ -478,6 +482,7 @@ export const en = {
         ? 'Use at least two of ⌃ ⌥ ⇧ ⌘, one of them ⌃ or ⌘, or a function key.'
         : 'Use at least two of Ctrl, Alt, Shift, Win, one of them Ctrl or Win, or a function key.',
     taken: 'Another app already uses this shortcut. Pick a different one.',
+    sameAsHotkey: 'Your dictation key already uses this combination. Pick another one.',
     remove: 'Remove the shortcut',
     fromAnywhere: (shortcut: string) => `${shortcut} copies it from any app`,
   },

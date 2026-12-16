@@ -13,7 +13,7 @@ import type {
   TranscriptionMode,
   UpdateSettingsInput,
 } from '../shared/types';
-import { buildHotkeyLabel, MODIFIER_ONLY_KEYCODES } from '../shared/hotkeys';
+import { buildHotkeyLabel, hotkeyToAccelerator, MODIFIER_ONLY_KEYCODES } from '../shared/hotkeys';
 import { UI_LANGUAGES } from '../shared/i18n';
 import { isValidAccelerator } from '../shared/shortcuts';
 import { sanitizeCustomLocalModels } from '../shared/local-models';
@@ -121,13 +121,42 @@ export function migrateSettings(raw: unknown, defaults: AppSettings): AppSetting
   );
 
   const storedHotkey = isHotkey(source.hotkey) ? source.hotkey : defaults.hotkey;
-  // Linux binds the dictation key as a global shortcut, which needs a regular
-  // key to complete the combination. A lone modifier (including fn) from an
-  // older or shared settings file must not leave the app without a hotkey.
-  const hotkey =
-    process.platform === 'linux' && MODIFIER_ONLY_KEYCODES.has(storedHotkey.keyCode)
-      ? defaults.hotkey
-      : { ...storedHotkey, label: buildHotkeyLabel(storedHotkey.keyCode, storedHotkey.modifiers) };
+  // Linux binds the dictation key as a global shortcut. It needs a roomy
+  // combination (two modifiers including Ctrl/Win, or a function key); lone
+  // modifiers, bare letters and weak combinations would swallow typing.
+  const isLinux = process.platform === 'linux';
+  const storedAccelerator = hotkeyToAccelerator(storedHotkey);
+  const storedHotkeyUsable =
+    !isLinux ||
+    (!MODIFIER_ONLY_KEYCODES.has(storedHotkey.keyCode) &&
+      storedAccelerator !== null &&
+      isValidAccelerator(storedAccelerator));
+  const candidateHotkey = storedHotkeyUsable
+    ? { ...storedHotkey, label: buildHotkeyLabel(storedHotkey.keyCode, storedHotkey.modifiers) }
+    : defaults.hotkey;
+  const candidateHotkeyAccelerator = isLinux ? hotkeyToAccelerator(candidateHotkey) : null;
+
+  const candidateCopyLast =
+    source.copyLastShortcut === '' || isValidAccelerator(source.copyLastShortcut)
+      ? source.copyLastShortcut
+      : defaults.copyLastShortcut;
+  // On Linux both shortcuts are registered with the desktop. Never keep the
+  // same combination twice; reject whichever one the update touched.
+  const collides = (accelerator: string | null, copyLast: unknown): boolean =>
+    isLinux && accelerator !== null && typeof copyLast === 'string' && copyLast !== '' && accelerator === copyLast;
+  let hotkey = candidateHotkey;
+  let copyLastShortcut = candidateCopyLast;
+  if (collides(candidateHotkeyAccelerator, candidateCopyLast)) {
+    const hotkeyChanged =
+      candidateHotkey.keyCode !== defaults.hotkey.keyCode ||
+      candidateHotkey.modifiers !== defaults.hotkey.modifiers;
+    if (hotkeyChanged && candidateCopyLast === defaults.copyLastShortcut) {
+      hotkey = defaults.hotkey;
+    } else {
+      copyLastShortcut =
+        defaults.copyLastShortcut === candidateHotkeyAccelerator ? '' : defaults.copyLastShortcut;
+    }
+  }
 
   return {
     settingsVersion: SETTINGS_VERSION,
@@ -158,10 +187,7 @@ export function migrateSettings(raw: unknown, defaults: AppSettings): AppSetting
     theme: pick(source.theme, THEMES, defaults.theme),
     uiLanguage: pick(source.uiLanguage, UI_LANGUAGES, defaults.uiLanguage),
     // Empty switches the shortcut off.
-    copyLastShortcut:
-      source.copyLastShortcut === '' || isValidAccelerator(source.copyLastShortcut)
-        ? source.copyLastShortcut
-        : defaults.copyLastShortcut,
+    copyLastShortcut,
     setupComplete: bool(source.setupComplete, defaults.setupComplete),
     setupStep: pick(source.setupStep, SETUP_STEPS, defaults.setupStep),
     customLocalModels,

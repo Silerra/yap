@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { hotkeyToAccelerator } from '../../shared/hotkeys';
 import {
   modifiersOf,
   parseAccelerator,
@@ -54,12 +55,16 @@ export function CopyLastShortcut({ state, onSave }: { state: AppState; onSave: (
   const [recording, setRecording] = useState(false);
   const [preview, setPreview] = useState('');
   const [tooTight, setTooTight] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const current = parseAccelerator(state.settings.copyLastShortcut);
+  const dictationAccelerator =
+    state.platform === 'linux' ? hotkeyToAccelerator(state.settings.hotkey) : null;
 
   const stop = () => {
     setRecording(false);
     setPreview('');
     setTooTight(false);
+    setConflict(false);
   };
 
   useEffect(() => {
@@ -83,10 +88,18 @@ export function CopyLastShortcut({ state, onSave }: { state: AppState; onSave: (
       if (!shortcutIsRoomy(shortcut)) {
         setPreview(shortcutLabel(shortcut, mac, t.keys, layout));
         setTooTight(true);
+        setConflict(false);
+        return;
+      }
+      const accelerator = toAccelerator(shortcut);
+      if (dictationAccelerator && accelerator === dictationAccelerator) {
+        setPreview(shortcutLabel(shortcut, mac, t.keys, layout));
+        setTooTight(false);
+        setConflict(true);
         return;
       }
       stop();
-      onSave(toAccelerator(shortcut));
+      onSave(accelerator);
     };
     const onKeyUp = (event: KeyboardEvent) => {
       event.preventDefault();
@@ -99,16 +112,22 @@ export function CopyLastShortcut({ state, onSave }: { state: AppState; onSave: (
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
     };
-  }, [recording, mac, layout, t, onSave]);
+  }, [recording, mac, layout, t, onSave, dictationAccelerator]);
 
-  const hint = !recording ? t.copyLast.hint : tooTight ? t.copyLast.needsModifiers(mac) : t.copyLast.recordingHint;
+  const hint = !recording
+    ? t.copyLast.hint
+    : conflict
+      ? t.copyLast.sameAsHotkey
+      : tooTight
+        ? t.copyLast.needsModifiers(mac)
+        : t.copyLast.recordingHint;
 
   return (
     <div className="shortcut-setting">
       <div className="row">
         <div className="row-text">
           <strong>{t.copyLast.title}</strong>
-          <span className={tooTight ? 'row-text-problem' : undefined} role={recording ? 'status' : undefined}>
+          <span className={tooTight || conflict ? 'row-text-problem' : undefined} role={recording ? 'status' : undefined}>
             {hint}
           </span>
         </div>

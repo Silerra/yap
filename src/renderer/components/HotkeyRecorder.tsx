@@ -6,10 +6,12 @@ import {
   FN_HOTKEY,
   FN_KEY_CODE,
   hotkeyLabel,
+  hotkeyToAccelerator,
   MODIFIER_FLAGS,
   MODIFIER_ONLY_KEYCODES,
   RIGHT_ALT_HOTKEY,
 } from '../../shared/hotkeys';
+import { isValidAccelerator } from '../../shared/shortcuts';
 import { rich, useT } from '../lib/i18n';
 import { Button, KeyCap, Notice, ToggleRow } from './ui';
 
@@ -54,11 +56,13 @@ function HotkeyCapture({
   current,
   onSave,
   allowModifierOnly,
+  copyLastShortcut,
   idleHint,
 }: {
   current: HotkeyConfig;
   onSave: (config: HotkeyConfig) => void;
   allowModifierOnly: boolean;
+  copyLastShortcut: string;
   idleHint: string;
 }) {
   const t = useT();
@@ -70,7 +74,25 @@ function HotkeyCapture({
   useEffect(() => {
     if (!recording) return;
 
+    const reject = (message: string) => {
+      setRecording(false);
+      setPreview(null);
+      setWarning(message);
+      pending.current = null;
+    };
+
     const finish = (config: { keyCode: number; modifiers: number }) => {
+      if (!allowModifierOnly) {
+        const accelerator = hotkeyToAccelerator(config);
+        if (!accelerator || !isValidAccelerator(accelerator)) {
+          reject(t.hotkey.tooTight);
+          return;
+        }
+        if (copyLastShortcut && accelerator === copyLastShortcut) {
+          reject(t.hotkey.copyLastConflict);
+          return;
+        }
+      }
       onSave({ ...config, label: buildHotkeyLabel(config.keyCode, config.modifiers) });
       setRecording(false);
       setPreview(null);
@@ -118,10 +140,7 @@ function HotkeyCapture({
       // shortcut cannot consist of a single modifier, so reject it here
       // instead of saving a key that will never fire.
       if (!allowModifierOnly && MODIFIER_ONLY_KEYCODES.has(pending.current.keyCode)) {
-        pending.current = null;
-        setPreview(null);
-        setWarning(t.hotkey.needsCombination);
-        setRecording(false);
+        reject(t.hotkey.needsCombination);
         return;
       }
 
@@ -134,7 +153,7 @@ function HotkeyCapture({
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('keyup', handleKeyUp, true);
     };
-  }, [recording, onSave, t, allowModifierOnly]);
+  }, [recording, onSave, t, allowModifierOnly, copyLastShortcut]);
 
   return (
     <div className="hotkey-capture">
@@ -209,6 +228,7 @@ export function HotkeySettings({ state, onSave }: { state: AppState; onSave: (co
           current={hotkey}
           onSave={onSave}
           allowModifierOnly={!isLinux}
+          copyLastShortcut={state.settings.copyLastShortcut}
           idleHint={isLinux ? t.hotkey.idleHintLinux : t.hotkey.idleHint}
         />
       )}

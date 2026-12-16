@@ -2,6 +2,7 @@ import { globalShortcut } from 'electron';
 
 import type { HotkeyConfig } from '../../shared/types';
 import { hotkeyToAccelerator } from '../../shared/hotkeys';
+import { isValidAccelerator } from '../../shared/shortcuts';
 import {
   ALL_NATIVE_PERMISSIONS_GRANTED,
   NativeBridge,
@@ -56,7 +57,10 @@ export class LinuxBridge extends NativeBridge {
     this.hotkey = hotkey;
 
     const accelerator = hotkeyToAccelerator(hotkey);
-    if (!accelerator) {
+    // A global shortcut takes its keys away from every other app. Reject lone
+    // letters, Space and weak combinations here as well, even if a malformed
+    // settings file or old client bypassed the recorder's validation.
+    if (!accelerator || !isValidAccelerator(accelerator)) {
       return this.setListener({ active: false, mode: null, error: 'key-unsupported' });
     }
 

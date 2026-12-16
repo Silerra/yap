@@ -2,8 +2,21 @@ import { describe, expect, it } from 'vitest';
 
 import { createDefaultSettings } from '../../src/main/defaults';
 import { applySettingsUpdate, migrateSettings } from '../../src/main/settings';
+import { DEFAULT_HOTKEY_LINUX, MODIFIER_FLAGS } from '../../src/shared/hotkeys';
 
 const defaults = createDefaultSettings();
+
+function withLinux<T>(fn: () => T): T {
+  const real = process.platform;
+  Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+  try {
+    return fn();
+  } finally {
+    Object.defineProperty(process, 'platform', { value: real, configurable: true });
+  }
+}
+
+const CONTROL_ALT = MODIFIER_FLAGS.control | MODIFIER_FLAGS.option;
 
 /* What a 0.9.0 install wrote: the Groq key under its old name, the removed
    auto mode and the removed cloud rewrite providers. */
@@ -167,6 +180,84 @@ describe('copyLastShortcut', () => {
     const set = applySettingsUpdate(defaults, { copyLastShortcut: 'Control+Alt+6' });
     expect(applySettingsUpdate(set, { copyLastShortcut: 'Command+Q' }).copyLastShortcut).toBe('Control+Alt+6');
     expect(migrateSettings({ copyLastShortcut: 'nonsense' }, defaults).copyLastShortcut).toBe('');
+  });
+});
+
+describe('Linux hotkey safety', () => {
+  it('rejects bare keys and weak combinations on load and update', () => {
+    withLinux(() => {
+      const linuxDefaults = createDefaultSettings();
+      for (const candidate of [
+        { keyCode: 0, modifiers: 0, label: 'A' },
+        { keyCode: 49, modifiers: 0, label: 'Space' },
+        { keyCode: 40, modifiers: MODIFIER_FLAGS.control, label: 'Ctrl+K' },
+        { keyCode: 40, modifiers: MODIFIER_FLAGS.option | MODIFIER_FLAGS.shift, label: 'Alt+Shift+K' },
+      ]) {
+        expect(migrateSettings({ hotkey: candidate }, linuxDefaults).hotkey, candidate.label).toEqual(
+          DEFAULT_HOTKEY_LINUX,
+        );
+      }
+
+      const current = migrateSettings({}, linuxDefaults);
+      const updated = applySettingsUpdate(current, { hotkey: { keyCode: 0, modifiers: 0, label: 'A' } });
+      expect(updated.hotkey).toEqual(DEFAULT_HOTKEY_LINUX);
+    });
+  });
+
+  it('accepts safe combinations and standalone function keys', () => {
+    withLinux(() => {
+      const linuxDefaults = createDefaultSettings();
+      for (const hotkey of [
+        { keyCode: 40, modifiers: CONTROL_ALT, label: 'x' },
+        { keyCode: 40, modifiers: MODIFIER_FLAGS.control | MODIFIER_FLAGS.shift, label: 'x' },
+        { keyCode: 40, modifiers: MODIFIER_FLAGS.command | MODIFIER_FLAGS.shift, label: 'x' },
+        { keyCode: 105, modifiers: 0, label: 'x' },
+      ]) {
+        const migrated = migrateSettings({ hotkey }, linuxDefaults);
+        expect(migrated.hotkey.keyCode, hotkey.label).toBe(hotkey.keyCode);
+        expect(migrated.hotkey.modifiers, hotkey.label).toBe(hotkey.modifiers);
+      }
+
+      const current = migrateSettings({}, linuxDefaults);
+      const next = applySettingsUpdate(current, {
+        hotkey: { keyCode: 40, modifiers: CONTROL_ALT, label: 'Ctrl+Alt+K' },
+      });
+      expect(next.hotkey.keyCode).toBe(40);
+      expect(next.hotkey.modifiers).toBe(CONTROL_ALT);
+    });
+  });
+
+  it('clears a stored copy-last shortcut that collides with the dictation hotkey', () => {
+    withLinux(() => {
+      const linuxDefaults = createDefaultSettings();
+      const migrated = migrateSettings(
+        {
+          hotkey: { keyCode: 40, modifiers: CONTROL_ALT, label: 'Ctrl+Alt+K' },
+          copyLastShortcut: 'Control+Alt+K',
+        },
+        linuxDefaults,
+      );
+      expect(migrated.hotkey.keyCode).toBe(40);
+      expect(migrated.hotkey.modifiers).toBe(CONTROL_ALT);
+      expect(migrated.copyLastShortcut).toBe('');
+    });
+  });
+
+  it('rejects updates that make copy-last or the dictation hotkey collide', () => {
+    withLinux(() => {
+      const linuxDefaults = createDefaultSettings();
+      const hotkey = { keyCode: 40, modifiers: CONTROL_ALT, label: 'Ctrl+Alt+K' };
+
+      const withHotkey = migrateSettings({ hotkey }, linuxDefaults);
+      const copyLastColliding = applySettingsUpdate(withHotkey, { copyLastShortcut: 'Control+Alt+K' });
+      expect(copyLastColliding.copyLastShortcut).toBe('');
+      expect(copyLastColliding.hotkey.keyCode).toBe(40);
+
+      const withCopyLast = migrateSettings({ copyLastShortcut: 'Control+Alt+K' }, linuxDefaults);
+      const hotkeyColliding = applySettingsUpdate(withCopyLast, { hotkey });
+      expect(hotkeyColliding.copyLastShortcut).toBe('Control+Alt+K');
+      expect(hotkeyColliding.hotkey).toEqual(DEFAULT_HOTKEY_LINUX);
+    });
   });
 });
 

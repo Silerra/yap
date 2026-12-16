@@ -405,6 +405,10 @@ export const de: Messages = {
     pressKey: 'Taste drücken…',
     needsCombination:
       'Ein globales Kürzel braucht eine reguläre Taste. Halte Strg, Alt oder Umschalt und drück eine Taste.',
+    tooTight:
+      'Nimm mindestens zwei von Strg, Alt, Umschalt, Win, darunter Strg oder Win, oder eine F-Taste.',
+    copyLastConflict:
+      'Das Kürzel „Letztes Diktat kopieren“ nutzt diese Kombination schon. Wähl eine andere oder ändere zuerst dieses Kürzel.',
     useFn: 'Die fn-Taste verwenden',
     useFnHint: 'Halte fn (🌐) zum Diktieren. Funktioniert auf jeder Mac-Tastatur.',
     keyboardSettings: 'Tastatureinstellungen',
@@ -463,6 +467,7 @@ export const de: Messages = {
         ? 'Nimm mindestens zwei von ⌃ ⌥ ⇧ ⌘, darunter ⌃ oder ⌘, oder eine F-Taste.'
         : 'Nimm mindestens zwei von Strg, Alt, Umschalt, Win, darunter Strg oder Win, oder eine F-Taste.',
     taken: 'Eine andere App nutzt dieses Kürzel schon. Wähl ein anderes.',
+    sameAsHotkey: 'Deine Diktattaste nutzt diese Kombination schon. Wähl eine andere.',
     remove: 'Kürzel entfernen',
     fromAnywhere: (shortcut) => `${shortcut} kopiert es aus jeder App`,
   },
