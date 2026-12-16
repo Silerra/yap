@@ -71,7 +71,8 @@ export const en = {
     transcribing: 'Transcribing…',
     /** {key} is the dictation key as a keycap. */
     holdHint: 'Hold {key}. Speak. Release. Double-tap for hands-free.',
-    holdHintLinux: 'Press {key} to start, press it again to stop. The text goes to your clipboard to paste.',
+    holdHintLinux:
+      'Press {key} to start, press it again to stop. The text is saved in History; while Yap is in front, it also goes to your clipboard.',
     showIssues: 'Show what',
     hideIssues: 'Hide',
     issueCount: (count: number) => {
@@ -356,7 +357,7 @@ export const en = {
     welcomeTitle: 'Welcome to Yap',
     welcomeLead: 'Hold a key, speak, release. Your words appear wherever you are typing, with optional text cleanup.',
     welcomeLeadLinux:
-      'Press a key to start, press it again to stop. Your words land on the clipboard, ready to paste wherever you are typing, with optional text cleanup.',
+      'Press a key to start, press it again to stop. Your words are saved in History; while Yap is in front, they also land on the clipboard, ready to paste wherever you are typing, with optional text cleanup.',
     start: 'Set up Yap',
     engineTitle: 'How should Yap transcribe?',
     engineLead: 'You can switch any time under Engine.',
@@ -376,14 +377,14 @@ export const en = {
     permissionsTitle: 'Allow access',
     permissionsLead: 'Yap needs to hear you and to paste into other apps. Each switch updates here live.',
     permissionsLeadLinux:
-      'Yap needs to hear you. On Linux the text is copied to your clipboard instead of pasted into other apps, and GNOME asks once to allow the dictation shortcut.',
+      'Yap needs to hear you. On Linux the text is saved in History instead of being pasted into other apps; while Yap is in front it also goes to the clipboard. GNOME asks once to allow the dictation shortcut.',
     reopenHint:
       'After you allow Input Monitoring, macOS may offer to quit and reopen Yap. Later is enough: Yap picks up the permission without a restart.',
     skip: 'Skip for now',
     shortcutTitle: 'Pick your key',
     shortcutLead: 'Hold it while you talk. Tap it twice to dictate hands-free, tap once more to finish.',
     shortcutLeadLinux:
-      'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut. Your words land on the clipboard for pasting into any app.',
+      'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut. Your words are saved in History and, while Yap is in front, also on the clipboard for pasting into any app.',
     tryTitle: 'Try it',
     finish: 'Start using Yap',
     testerInactive: 'The shortcut listener is not running yet. Check the access step.',
@@ -395,7 +396,7 @@ export const en = {
     /** {key} is the dictation key as a keycap. */
     hint: 'Click into the box, hold {key}, say a sentence and let go.',
     hintLinux:
-      'Click into the box, press {key}, say a sentence and press {key} again. On Linux the text goes to your clipboard; paste it into the box or any app with Ctrl+V.',
+      'Click into the box, press {key}, say a sentence and press {key} again. While Yap is in front, the text also goes to your clipboard; paste it into the box or any app with Ctrl+V.',
     placeholder: 'Your words land here…',
   },
 
@@ -424,7 +425,8 @@ export const en = {
     dictationKey: 'Dictation key',
     recordingHint: 'Press the key or combination. Escape cancels.',
     idleHint: 'Hold it to talk, double tap for hands-free.',
-    idleHintLinux: 'Press it to start recording, press it again to stop. The text lands on your clipboard.',
+    idleHintLinux:
+      'Press it to start recording, press it again to stop. The text is saved in History and copied while Yap is in front.',
     pressKey: 'Press a key…',
     needsCombination:
       'A global shortcut needs a regular key. Hold Ctrl, Alt or Shift and press a key.',
@@ -488,6 +490,8 @@ export const en = {
   copyLast: {
     title: 'Copy last dictation',
     hint: 'A shortcut that puts your most recent dictation on the clipboard, from any app.',
+    hintLinux:
+      'A shortcut that puts your most recent dictation on the clipboard, from any app. On Wayland, bring Yap forward so it can write the clipboard.',
     set: 'Set shortcut',
     recording: 'Press the keys…',
     recordingHint: 'Press the whole combination at once. Escape cancels.',
@@ -597,10 +601,12 @@ export const en = {
     inHistory: 'The text is in your history.',
     needsAccessibility: 'Turn on Accessibility for Yap to paste automatically. The text is on your clipboard.',
     pasteFailed: 'Pasting failed, the text is on your clipboard.',
-    pasteUnavailableLinux: 'Linux does not let Yap paste into other apps. The text is on your clipboard, ready for Ctrl+V.',
+    pasteUnavailableLinux:
+      'Linux does not let Yap paste into other apps. The text is saved in History; while Yap is in front, it also goes to your clipboard for Ctrl+V.',
     noTarget: 'No text field was focused, so the text is on your clipboard.',
     pastedAgain: 'Pasted again.',
     lastCopied: 'Your last dictation is on the clipboard.',
+    lastCopiedLinux: 'Your last dictation is in History; while Yap is in front, it is also on the clipboard.',
     nothingToCopy: 'Nothing to copy',
     nothingToCopyDetail: 'There is no dictation with text yet.',
     retranscribed: 'Retranscribed',

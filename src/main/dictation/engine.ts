@@ -555,7 +555,13 @@ export class DictationEngine {
       return;
     }
     clipboard.writeText(entry.finalText);
-    this.showResult({ phase: 'done', title: status.copied, detail: status.lastCopied, preview: entry.finalText, delivery: 'copied' });
+    this.showResult({
+      phase: 'done',
+      title: status.copied,
+      detail: TOGGLE_HOTKEY ? status.lastCopiedLinux : status.lastCopied,
+      preview: entry.finalText,
+      delivery: 'copied',
+    });
   }
 
   /* ── History ───────────────────────────────────────────────────────── */

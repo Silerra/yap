@@ -115,7 +115,9 @@ export function CopyLastShortcut({ state, onSave }: { state: AppState; onSave: (
   }, [recording, mac, layout, t, onSave, dictationAccelerator]);
 
   const hint = !recording
-    ? t.copyLast.hint
+    ? state.platform === 'linux'
+      ? t.copyLast.hintLinux
+      : t.copyLast.hint
     : conflict
       ? t.copyLast.sameAsHotkey
       : tooTight
