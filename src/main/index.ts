@@ -11,7 +11,8 @@ log.transports.console.level = 'info';
 Object.assign(console, log.functions);
 
 import { resolveLocale } from '../shared/i18n';
-import type { AppSettings, AppState, AppStatus, PermissionsState, PublicSettings, UpdateSettingsInput } from '../shared/types';
+import { hotkeyLabel } from '../shared/hotkeys';
+import type { AppSettings, AppState, AppStatus, HotkeyErrorCode, PermissionsState, PublicSettings, UpdateSettingsInput } from '../shared/types';
 import { loadAppRules } from './app-rules';
 import { sweepAudioStore } from './audio-store';
 import { DictationEngine } from './dictation/engine';
@@ -271,11 +272,15 @@ async function ownTextFieldFocused(): Promise<boolean | null> {
   const window = liveWindow(mainWindow);
   // The overlay never takes focus, so a focused Yap window is the main window.
   if (!window || BrowserWindow.getFocusedWindow() !== window) return null;
+  let editable = false;
   try {
-    return (await window.webContents.executeJavaScript(EDITABLE_PROBE)) === true;
+    editable = (await window.webContents.executeJavaScript(EDITABLE_PROBE)) === true;
   } catch {
-    return false;
+    editable = false;
   }
+  // Focus can move while the probe runs. Check again so Linux never reports
+  // a foreground clipboard write after another app came forward.
+  return BrowserWindow.getFocusedWindow() === window ? editable : null;
 }
 
 /** Waits until another app has focus after the window hid, at most 800 ms. */
@@ -520,30 +525,55 @@ if (!app.isPackaged && process.env.YAP_E2E === '1') {
 
 /* ── Settings ───────────────────────────────────────────────────────────── */
 
-async function updateSettings(updates: UpdateSettingsInput): Promise<AppState> {
+// Settings writes, hotkey registration and rollback are one transaction.
+// Without this, a second edit could snapshot a proposed hotkey before the
+// first one rolled back and later save that rejected hotkey to disk.
+let settingsQueue: Promise<void> = Promise.resolve();
+
+function serializeSettings<T>(task: () => Promise<T>): Promise<T> {
+  const run = settingsQueue.then(task);
+  settingsQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+function updateSettings(updates: UpdateSettingsInput): Promise<AppState> {
+  return serializeSettings(() => updateSettingsNow(updates));
+}
+
+async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState> {
   const previous = settings;
   settings = applySettingsUpdate(settings, updates);
   await saveSettings(settings);
 
   const hotkeyChanged =
     previous.hotkey.keyCode !== settings.hotkey.keyCode || previous.hotkey.modifiers !== settings.hotkey.modifiers;
+  let replacementError: HotkeyErrorCode | null = null;
   if (hotkeyChanged) {
     // On Linux the shortcut also stops a running recording. End it before the
     // old binding is retired, so the session keeps its normal stop path.
     engine.stopForHotkeyChange();
     try {
       const status = await bridge.listen(settings.hotkey);
-      if (status.error) {
-        // Never persist a shortcut that is not the one in effect. The bridge
-        // keeps the previous binding when the replacement is refused or fails
-        // synchronously.
+      if (status.error && bridge.kind === 'linux') {
+        // Linux keeps the previous binding when the replacement is refused
+        // or fails synchronously. Never persist a shortcut that is not the
+        // one in effect, and tell the caller why the change failed.
         settings = { ...settings, hotkey: previous.hotkey };
         await saveSettings(settings);
+        replacementError = status.error;
       }
     } catch (error) {
       console.warn('[yap] listen failed:', error);
-      settings = { ...settings, hotkey: previous.hotkey };
-      await saveSettings(settings);
+      // Only Linux promises to retain the previous binding on failure. Other
+      // bridges may already have stored the new hotkey in their helper.
+      if (bridge.kind === 'linux') {
+        settings = { ...settings, hotkey: previous.hotkey };
+        await saveSettings(settings);
+        replacementError = 'listener-failed';
+      }
     }
   }
   if (previous.launchAtLogin !== settings.launchAtLogin) {
@@ -575,6 +605,10 @@ async function updateSettings(updates: UpdateSettingsInput): Promise<AppState> {
   syncOverlay();
   const state = await getState();
   patch({ settings: state.settings, engine: state.engine });
+  if (replacementError) {
+    const kept = hotkeyLabel(previous.hotkey, t().keys);
+    throw new Error(t().permissions.replacementFailed(kept, t().hotkey.errors[replacementError]));
+  }
   return state;
 }
 
@@ -737,12 +771,19 @@ async function bootstrap(): Promise<void> {
       return getState();
     },
     rebindHotkey: async () => {
-      const before = bridge.getListenerStatus();
-      const status = await bridge.rebind(settings.hotkey).catch((error) => {
-        console.warn('[yap] rebind failed:', error);
-        return null;
+      const { before, status } = await serializeSettings(async () => {
+        const before = bridge.getListenerStatus();
+        // A first activation may have started a recording while the retry
+        // button was still visible. End it through the normal stop path before
+        // the forced rebind retires the callback that owns it.
+        if (process.platform === 'linux') engine.stopForHotkeyChange();
+        const status = await bridge.rebind(settings.hotkey).catch((error) => {
+          console.warn('[yap] rebind failed:', error);
+          return null;
+        });
+        await permissions.refresh();
+        return { before, status };
       });
-      await permissions.refresh();
       if (
         process.platform === 'linux' &&
         status &&
@@ -755,7 +796,9 @@ async function bootstrap(): Promise<void> {
         // Electron 43 ignores unregister() on the portal path and does not
         // send another bind request for an accelerator the portal already
         // saw. Only a fresh process can ask the system again after a
-        // cancelled request, so retrying means restarting Yap.
+        // cancelled request, so retrying means restarting Yap. Restarting
+        // would discard an in-flight transcription, so wait for it instead.
+        if (engine.hasActiveWork()) throw new Error(t().permissions.restartBusy);
         const { response } = await dialog.showMessageBox({
           type: 'question',
           buttons: [t().permissions.restartConfirm, t().permissions.restartCancel],
@@ -766,6 +809,7 @@ async function bootstrap(): Promise<void> {
           detail: t().permissions.restartBody,
         });
         if (response === 0) {
+          if (engine.hasActiveWork()) throw new Error(t().permissions.restartBusy);
           app.relaunch();
           app.quit();
         }

@@ -102,6 +102,21 @@ describe('GestureMachine', () => {
     expect(actions).toEqual(['start', 'start']);
   });
 
+  it('starts cleanly on a replacement shortcut even if the old key was held', () => {
+    machine.keyDown();
+    machine.resetForReplacement();
+    expect(machine.current).toBe('idle');
+
+    clock.advance(1_000);
+    machine.keyUp();
+    expect(machine.current).toBe('idle');
+    expect(actions).toEqual(['start']);
+
+    machine.keyDown();
+    expect(actions).toEqual(['start', 'start']);
+    expect(machine.current).toBe('holding');
+  });
+
   it('cancels when the held key turns out to be a modifier for another key', () => {
     machine.keyDown();
     clock.advance(400);

@@ -170,9 +170,14 @@ export class DictationEngine {
    * changing the shortcut never strands a running session without a stop key.
    */
   stopForHotkeyChange(): void {
+    this.gesture.resetForReplacement();
     if (!this.session) return;
-    this.gesture.reset();
     void this.stopSession();
+  }
+
+  /** True while recording or while a dictation is still being processed. */
+  hasActiveWork(): boolean {
+    return this.session !== null || this.jobs.length > 0;
   }
 
   private onGesture(action: GestureAction): void {
@@ -500,8 +505,9 @@ export class DictationEngine {
     if (this.bridge.kind === 'linux') {
       // Linux cannot paste into other apps, and a Wayland clipboard write is
       // only reliable while a Yap window has focus. In the background the
-      // text stays in History instead of claiming it was copied.
-      if (settings.copyToClipboard) {
+      // text stays in History instead of claiming it was copied. Read the
+      // switch now, so turning it off during processing also stops this write.
+      if (this.host.getSettings().copyToClipboard) {
         const ownTextField = await this.host.ownTextFieldFocused().catch(() => null);
         if (ownTextField !== null) {
           clipboard.writeText(text);

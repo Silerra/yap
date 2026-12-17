@@ -306,6 +306,34 @@ describe('DictationEngine', () => {
     expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
   });
 
+  it('honours copying turned off while a Linux dictation is still processing', async () => {
+    bridgeKind = 'linux';
+    ownTextField = false;
+    settings = { ...settings, copyToClipboard: true };
+    let finish!: () => void;
+    pipeline.transcribe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ text: 'hallo welt', source: 'cloud', uploadBytes: 1 });
+        }),
+    );
+
+    engine.handleHotkey({ type: 'down' });
+    await flush();
+    expect(engine.hasActiveWork()).toBe(true);
+    now += 1_200;
+    engine.handleHotkey({ type: 'up' });
+    await waitFor(() => finish !== undefined);
+    expect(engine.hasActiveWork()).toBe(true);
+
+    settings = { ...settings, copyToClipboard: false };
+    finish();
+    await waitFor(() => statuses.at(-1)?.phase === 'done' && !engine.hasActiveWork());
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
+  });
+
   it('copies instead when Accessibility blocks the paste', async () => {
     pasteResult = { ok: false, reason: 'accessibility' };
     await hold(1_200);

@@ -142,6 +142,17 @@ export class GestureMachine {
     this.toggled = false;
   }
 
+  /**
+   * The global shortcut was replaced, so the retired listener will never
+   * report the release of a key that is still held. Start clean on the new
+   * shortcut instead of waiting for a release that cannot arrive.
+   */
+  resetForReplacement(): void {
+    this.clearTimer();
+    this.state = 'idle';
+    this.toggled = false;
+  }
+
   private clearTimer(): void {
     if (this.timer !== null) {
       this.clock.clearTimeout(this.timer);
