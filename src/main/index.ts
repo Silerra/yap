@@ -528,7 +528,23 @@ async function updateSettings(updates: UpdateSettingsInput): Promise<AppState> {
   const hotkeyChanged =
     previous.hotkey.keyCode !== settings.hotkey.keyCode || previous.hotkey.modifiers !== settings.hotkey.modifiers;
   if (hotkeyChanged) {
-    await bridge.listen(settings.hotkey).catch((error) => console.warn('[yap] listen failed:', error));
+    // On Linux the shortcut also stops a running recording. End it before the
+    // old binding is retired, so the session keeps its normal stop path.
+    engine.stopForHotkeyChange();
+    try {
+      const status = await bridge.listen(settings.hotkey);
+      if (status.error) {
+        // Never persist a shortcut that is not the one in effect. The bridge
+        // keeps the previous binding when the replacement is refused or fails
+        // synchronously.
+        settings = { ...settings, hotkey: previous.hotkey };
+        await saveSettings(settings);
+      }
+    } catch (error) {
+      console.warn('[yap] listen failed:', error);
+      settings = { ...settings, hotkey: previous.hotkey };
+      await saveSettings(settings);
+    }
   }
   if (previous.launchAtLogin !== settings.launchAtLogin) {
     applyLaunchAtLogin(settings.launchAtLogin);
@@ -721,8 +737,39 @@ async function bootstrap(): Promise<void> {
       return getState();
     },
     rebindHotkey: async () => {
-      await bridge.rebind(settings.hotkey).catch((error) => console.warn('[yap] rebind failed:', error));
+      const before = bridge.getListenerStatus();
+      const status = await bridge.rebind(settings.hotkey).catch((error) => {
+        console.warn('[yap] rebind failed:', error);
+        return null;
+      });
       await permissions.refresh();
+      if (
+        process.platform === 'linux' &&
+        status &&
+        before.active &&
+        !before.verified &&
+        status.active &&
+        !status.verified &&
+        status.error === null
+      ) {
+        // Electron 43 ignores unregister() on the portal path and does not
+        // send another bind request for an accelerator the portal already
+        // saw. Only a fresh process can ask the system again after a
+        // cancelled request, so retrying means restarting Yap.
+        const { response } = await dialog.showMessageBox({
+          type: 'question',
+          buttons: [t().permissions.restartConfirm, t().permissions.restartCancel],
+          defaultId: 0,
+          cancelId: 1,
+          title: t().permissions.restartTitle,
+          message: t().permissions.restartTitle,
+          detail: t().permissions.restartBody,
+        });
+        if (response === 0) {
+          app.relaunch();
+          app.quit();
+        }
+      }
       return getState();
     },
     refreshPermissions: async () => {

@@ -164,6 +164,17 @@ export class DictationEngine {
     this.publishStatus();
   }
 
+  /**
+   * Ends an active recording before its global shortcut is replaced. The
+   * audio still goes through the normal transcription and delivery path, so
+   * changing the shortcut never strands a running session without a stop key.
+   */
+  stopForHotkeyChange(): void {
+    if (!this.session) return;
+    this.gesture.reset();
+    void this.stopSession();
+  }
+
   private onGesture(action: GestureAction): void {
     switch (action) {
       case 'start':

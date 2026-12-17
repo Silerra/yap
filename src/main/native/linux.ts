@@ -80,9 +80,14 @@ export class LinuxBridge extends NativeBridge {
     // letters, Space and weak combinations here as well, even if a malformed
     // settings file or old client bypassed the recorder's validation.
     if (!accelerator || !isValidAccelerator(accelerator)) {
-      // Keep the previous working binding intact; only report why the new key
-      // was refused.
-      return this.setListener({ active: false, mode: null, error: 'key-unsupported' });
+      // Keep the previous working binding intact and keep reporting it as
+      // active; only add why the new key was refused.
+      return this.setListener({
+        active: this.status.active,
+        mode: this.status.mode,
+        error: 'key-unsupported',
+        verified: this.verified,
+      });
     }
 
     const previousAccelerator = this.accelerator;
@@ -102,7 +107,16 @@ export class LinuxBridge extends NativeBridge {
         // failure then leaves the last working shortcut in place.
         generation = this.generation + 1;
         if (!this.tryRegister(accelerator, generation)) {
-          return this.setListener({ active: false, mode: null, error: 'listener-failed' });
+          // Keep the previous binding and its verification state. The caller
+          // sees the failure, but the bridge keeps reporting the shortcut
+          // that still works instead of letting the old callback verify the
+          // replacement.
+          return this.setListener({
+            active: this.status.active,
+            mode: this.status.mode,
+            error: 'listener-failed',
+            verified: this.verified,
+          });
         }
         this.clearVerifyTimer();
         this.generation = generation;
@@ -127,8 +141,11 @@ export class LinuxBridge extends NativeBridge {
           this.accelerator = previousAccelerator;
           this.hotkey = previousHotkey;
           this.verified = previousVerified;
+          return previousVerified
+            ? this.setListener({ active: true, mode: 'listen-only', error: null, verified: true })
+            : this.waitForActivation(previousAccelerator, restoreGeneration);
         }
-        return this.setListener({ active: false, mode: null, error: 'listener-failed' });
+        return this.setListener({ active: false, mode: null, error: 'listener-failed', verified: false });
       }
       this.generation = generation;
       this.accelerator = accelerator;
@@ -139,7 +156,7 @@ export class LinuxBridge extends NativeBridge {
 
     generation = this.generation + 1;
     if (!this.tryRegister(accelerator, generation)) {
-      return this.setListener({ active: false, mode: null, error: 'listener-failed' });
+      return this.setListener({ active: false, mode: null, error: 'listener-failed', verified: false });
     }
     this.clearVerifyTimer();
     this.generation = generation;

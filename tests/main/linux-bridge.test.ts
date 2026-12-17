@@ -128,7 +128,7 @@ describe('LinuxBridge', () => {
     const bridge = new LinuxBridge();
     const status = await bridge.listen(FN_HOTKEY);
 
-    expect(status).toEqual({ active: false, mode: null, error: 'key-unsupported' });
+    expect(status).toEqual({ active: false, mode: null, error: 'key-unsupported', verified: false });
     expect(shortcuts.__registered()).toEqual([]);
   });
 
@@ -141,7 +141,7 @@ describe('LinuxBridge', () => {
     ]) {
       const bridge = new LinuxBridge();
       const status = await bridge.listen(candidate);
-      expect(status, candidate.label).toEqual({ active: false, mode: null, error: 'key-unsupported' });
+      expect(status, candidate.label).toEqual({ active: false, mode: null, error: 'key-unsupported', verified: false });
       expect(shortcuts.__registered(), candidate.label).toEqual([]);
     }
   });
@@ -165,7 +165,7 @@ describe('LinuxBridge', () => {
     const bridge = new LinuxBridge();
     const status = await bridge.listen(DEFAULT_HOTKEY_LINUX);
 
-    expect(status).toEqual({ active: false, mode: null, error: 'listener-failed' });
+    expect(status).toEqual({ active: false, mode: null, error: 'listener-failed', verified: false });
     expect(bridge.getListenerStatus().active).toBe(false);
   });
 
@@ -181,7 +181,15 @@ describe('LinuxBridge', () => {
       label: 'Ctrl+Alt+K',
     });
 
-    expect(failed).toEqual({ active: false, mode: null, error: 'listener-failed' });
+    // The previous shortcut stays bound, so the bridge keeps reporting it as
+    // active and only flags the failed replacement.
+    expect(failed).toEqual({ active: true, mode: 'listen-only', error: 'listener-failed', verified: false });
+    expect(bridge.getListenerStatus()).toEqual({
+      active: true,
+      mode: 'listen-only',
+      error: 'listener-failed',
+      verified: false,
+    });
     expect(shortcuts.__registered()).toEqual(['Control+Alt+Space']);
     shortcuts.__trigger('Control+Alt+Space');
     expect(signals).toEqual([{ type: 'toggle' }]);
@@ -206,7 +214,7 @@ describe('LinuxBridge', () => {
 
     const status = await bridge.listen({ keyCode: 0, modifiers: 0, label: 'A' });
 
-    expect(status).toEqual({ active: false, mode: null, error: 'key-unsupported' });
+    expect(status).toEqual({ active: true, mode: 'listen-only', error: 'key-unsupported', verified: false });
     expect(shortcuts.__registered()).toEqual(['Control+Alt+Space']);
     shortcuts.__trigger('Control+Alt+Space');
     expect(signals).toEqual([{ type: 'toggle' }]);
