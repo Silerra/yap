@@ -72,6 +72,38 @@ function keyName(keyCode: number, names: Messages['keys']): string {
   return LITERAL_KEYS[keyCode] ?? names.other(keyCode);
 }
 
+/** Layout-aware characters mapped to the US-position key code the settings store. */
+const KEY_CODE_BY_CHARACTER: Record<string, number> = {
+  a: 0, b: 11, c: 8, d: 2, e: 14, f: 3, g: 5, h: 4, i: 34,
+  j: 38, k: 40, l: 37, m: 46, n: 45, o: 31, p: 35, q: 12,
+  r: 15, s: 1, t: 17, u: 32, v: 9, w: 13, x: 7, y: 16, z: 6,
+  '0': 29, '1': 18, '2': 19, '3': 20, '4': 21, '5': 23,
+  '6': 22, '7': 26, '8': 28, '9': 25,
+  ' ': 49, Enter: 36, Tab: 48, Backspace: 51, Escape: 53,
+  F1: 122, F2: 120, F3: 99, F4: 118, F5: 96, F6: 97,
+  F7: 98, F8: 100, F9: 101, F10: 109, F11: 103, F12: 111,
+  F13: 105, F14: 107, F15: 113,
+};
+
+/**
+ * The stored key code for a keyboard event on platforms whose global
+ * shortcuts follow the active layout. `event.code` names the physical US
+ * key, which on QWERTZ would turn the Z key into a Y shortcut; `event.key`
+ * names the character the layout produced.
+ */
+export function keyCodeFromKeyEvent(event: Pick<KeyboardEvent, 'key' | 'code'>): number | undefined {
+  if (event.key.length === 1) {
+    const character = KEY_CODE_BY_CHARACTER[event.key.toLowerCase()];
+    if (character !== undefined) return character;
+  }
+  const named = KEY_CODE_BY_CHARACTER[event.key];
+  if (named !== undefined) return named;
+  // Shifted digits and AltGr characters arrive as another symbol; keep the
+  // physical digit so a modifier combination can still be recorded.
+  if (event.code.startsWith('Digit')) return KEY_CODE_BY_CHARACTER[event.code.slice(5)];
+  return undefined;
+}
+
 export const MODIFIER_ONLY_KEYCODES = new Set([54, 55, 56, 58, 59, 60, 61, 62, 63]);
 
 /**

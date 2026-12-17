@@ -7,6 +7,7 @@ import {
   FN_KEY_CODE,
   hotkeyLabel,
   hotkeyToAccelerator,
+  keyCodeFromKeyEvent,
   MODIFIER_FLAGS,
   MODIFIER_ONLY_KEYCODES,
   RIGHT_ALT_HOTKEY,
@@ -56,12 +57,14 @@ function HotkeyCapture({
   current,
   onSave,
   allowModifierOnly,
+  layoutAware,
   copyLastShortcut,
   idleHint,
 }: {
   current: HotkeyConfig;
   onSave: (config: HotkeyConfig) => void;
   allowModifierOnly: boolean;
+  layoutAware: boolean;
   copyLastShortcut: string;
   idleHint: string;
 }) {
@@ -118,7 +121,9 @@ function HotkeyCapture({
       if (event.shiftKey) modifiers |= MODIFIER_FLAGS.shift;
       if (event.ctrlKey) modifiers |= MODIFIER_FLAGS.control;
 
-      const keyCode = DOM_TO_MAC[event.code];
+      // On Linux the global shortcut follows the layout, so store the
+      // character that was typed instead of the physical US key position.
+      const keyCode = layoutAware ? keyCodeFromKeyEvent(event) : DOM_TO_MAC[event.code];
       if (keyCode === undefined) return;
 
       if (MODIFIER_ONLY_KEYCODES.has(keyCode)) {
@@ -153,7 +158,7 @@ function HotkeyCapture({
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('keyup', handleKeyUp, true);
     };
-  }, [recording, onSave, t, allowModifierOnly, copyLastShortcut]);
+  }, [recording, onSave, t, allowModifierOnly, layoutAware, copyLastShortcut]);
 
   return (
     <div className="hotkey-capture">
@@ -228,6 +233,7 @@ export function HotkeySettings({ state, onSave }: { state: AppState; onSave: (co
           current={hotkey}
           onSave={onSave}
           allowModifierOnly={!isLinux}
+          layoutAware={isLinux}
           copyLastShortcut={state.settings.copyLastShortcut}
           idleHint={isLinux ? t.hotkey.idleHintLinux : t.hotkey.idleHint}
         />

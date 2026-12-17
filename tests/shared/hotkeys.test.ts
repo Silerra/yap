@@ -4,6 +4,7 @@ import {
   DEFAULT_HOTKEY_LINUX,
   FN_HOTKEY,
   hotkeyToAccelerator,
+  keyCodeFromKeyEvent,
   MODIFIER_FLAGS,
   RIGHT_ALT_HOTKEY,
 } from '../../src/shared/hotkeys';
@@ -34,5 +35,27 @@ describe('hotkeyToAccelerator', () => {
 
   it('has no accelerator for keys Yap does not know', () => {
     expect(hotkeyToAccelerator({ keyCode: 999, modifiers: 0 })).toBeNull();
+  });
+});
+
+describe('keyCodeFromKeyEvent', () => {
+  it('stores the typed character instead of the physical US position', () => {
+    // QWERTZ: the key labelled Z sits on the US Y position and vice versa.
+    expect(keyCodeFromKeyEvent({ key: 'z', code: 'KeyY' })).toBe(6);
+    expect(keyCodeFromKeyEvent({ key: 'y', code: 'KeyZ' })).toBe(16);
+    expect(keyCodeFromKeyEvent({ key: 'Z', code: 'KeyY' })).toBe(6);
+    expect(hotkeyToAccelerator({ keyCode: 6, modifiers: 0 })).toBe('Z');
+  });
+
+  it('maps digits, named keys and function keys', () => {
+    expect(keyCodeFromKeyEvent({ key: '7', code: 'Digit7' })).toBe(26);
+    expect(keyCodeFromKeyEvent({ key: ' ', code: 'Space' })).toBe(49);
+    expect(keyCodeFromKeyEvent({ key: 'Enter', code: 'Enter' })).toBe(36);
+    expect(keyCodeFromKeyEvent({ key: 'F5', code: 'F5' })).toBe(96);
+  });
+
+  it('falls back to the digit when Shift turns it into a symbol', () => {
+    expect(keyCodeFromKeyEvent({ key: '"', code: 'Digit2' })).toBe(19);
+    expect(keyCodeFromKeyEvent({ key: 'Dead', code: 'KeyU' })).toBeUndefined();
   });
 });
