@@ -218,8 +218,8 @@ async function run(context) {
   expect(chat.messages.some((message) => message.role === 'user' && message.content.includes(TRANSCRIPT)), 'the transcript is what gets polished');
 
   expect(
-    result.phase === 'done' && result.title === 'Copied' && /No text field was focused/.test(result.detail),
-    'nothing is pasted into Yap itself: the text is copied instead',
+    result.phase === 'done' && result.title === 'Copied' && result.delivery === 'copied' && /clipboard/i.test(result.detail),
+    'the text is copied while Yap is in front',
     result,
   );
   expect(result.preview === POLISHED, 'the polished text is shown', result.preview);
@@ -240,9 +240,9 @@ async function run(context) {
   await sleep(1_200);
   await hotkey('up');
   result = await waitForResult(since);
-  // No native helper on Linux, so the paste itself is unavailable: what
-  // matters is that Yap tried to paste instead of refusing the target.
-  expect(result.title === 'Copied instead', 'Yap pastes into its own text field', result);
+  // Linux has no native helper and no automatic paste; a focused Yap window
+  // still gets the text on the clipboard for a manual paste.
+  expect(result.title === 'Copied' && result.delivery === 'copied', 'Yap copies while its own text field has focus', result);
   await window.click('.nav-item:has-text("Dictionary")');
   expect((await ownTextField()) === false, 'a focused button is not a target');
 
@@ -257,12 +257,16 @@ async function run(context) {
   const tapStatuses = await window.evaluate((from) => window.__statuses.slice(from), since);
   expect(tapStatuses.at(-1)?.phase === 'idle', 'the app is idle again', tapStatuses.at(-1));
 
-  console.log('\nWith auto-paste and "Keep on clipboard" off, the clipboard is left alone');
+  console.log('\nWith "Keep on clipboard" off, the clipboard is left alone');
   await window.click('.nav-item:has-text("Settings")');
-  const autoPaste = window.getByRole('switch', { name: 'Paste automatically' });
-  await autoPaste.click();
-  await waitFor('auto-paste to turn off', async () => (await autoPaste.getAttribute('aria-checked')) === 'false');
-  expect((await window.getByRole('switch', { name: 'Keep on clipboard' }).getAttribute('aria-checked')) === 'false', '"Keep on clipboard" is off');
+  expect(
+    !(await window.getByRole('switch', { name: 'Paste automatically' }).isVisible()),
+    'automatic paste is hidden on Linux',
+  );
+  const keepOnClipboard = window.getByRole('switch', { name: 'Keep on clipboard' });
+  expect((await keepOnClipboard.getAttribute('aria-checked')) === 'true', '"Keep on clipboard" is on for a new Linux install');
+  await keepOnClipboard.click();
+  await waitFor('clipboard retention to turn off', async () => (await keepOnClipboard.getAttribute('aria-checked')) === 'false');
   await app.evaluate(({ clipboard }) => clipboard.writeText('something the user copied'));
 
   since = await statusCount();
@@ -304,7 +308,7 @@ async function run(context) {
   await window.getByRole('radio', { name: 'Deutsch' }).click();
   await window.waitForSelector('.nav-item:has-text("Einstellungen")', { timeout: 5_000 });
   expect((await window.evaluate(() => document.documentElement.lang)) === 'de', 'the main window speaks German');
-  expect(await window.getByRole('switch', { name: 'Automatisch einfügen' }).isVisible(), 'the settings are in German');
+  expect(await window.getByRole('switch', { name: 'In der Zwischenablage behalten' }).isVisible(), 'the settings are in German');
   const overlay = app.windows().find((page) => page.url().includes('#overlay'));
   expect((await overlay.evaluate(() => document.documentElement.lang)) === 'de', 'the dictation pill switches too');
 
