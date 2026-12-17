@@ -158,7 +158,13 @@ function LastDictation({ state, entry }: { state: AppState; entry: HistoryEntry 
                 size="sm"
                 icon={copied ? 'check' : 'copy'}
                 variant="secondary"
-                title={copyLast ? t.copyLast.fromAnywhere(copyLast) : undefined}
+                title={
+                  copyLast
+                    ? state.platform === 'linux'
+                      ? t.copyLast.fromAnywhereLinux(copyLast)
+                      : t.copyLast.fromAnywhere(copyLast)
+                    : undefined
+                }
                 onClick={copy}
               >
                 {copied ? t.common.copied : t.common.copy}

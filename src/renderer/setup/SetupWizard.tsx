@@ -144,6 +144,7 @@ export function SetupWizard({ state, onState }: { state: AppState; onState: (nex
             <h1 className="setup-title">{t.setup.shortcutTitle}</h1>
             <p className="setup-lead">{state.platform === 'linux' ? t.setup.shortcutLeadLinux : t.setup.shortcutLead}</p>
             <HotkeySettings state={state} onSave={(hotkey) => void run('hotkey', async () => onState(await window.yap.updateSettings({ hotkey })))} />
+            {error && <Notice tone="danger">{error}</Notice>}
             {state.platform === 'linux' && state.permissions.hotkeyActive && !state.permissions.hotkeyVerified ? (
               <Notice
                 tone="warning"

@@ -414,6 +414,8 @@ export const de: Messages = {
       'Dein System fragt das Kürzel nur einmal pro App-Start ab. Starte Yap neu, um es erneut anzufordern.',
     restartConfirm: 'Neu starten',
     restartCancel: 'Nicht jetzt',
+    restartBusy: 'Schließ das laufende Diktat ab, bevor du Yap neu startest.',
+    replacementFailed: (key: string, reason: string) => `${reason} ${key} bleibt aktiv.`,
     hint: 'macOS öffnet die Systemeinstellungen. Schalte Yap in der Liste ein, der Status hier aktualisiert sich von selbst.',
     repairHint: 'Schon eingeschaltet und es fehlt trotzdem? Ein Update kann einen veralteten Eintrag hinterlassen.',
     repair: 'Berechtigungen reparieren',
@@ -486,7 +488,7 @@ export const de: Messages = {
     title: 'Letztes Diktat kopieren',
     hint: 'Ein Kürzel, das dein letztes Diktat in die Zwischenablage legt, aus jeder App heraus.',
     hintLinux:
-      'Ein Kürzel, das dein letztes Diktat in die Zwischenablage legt, aus jeder App heraus. Unter Wayland muss Yap dafür im Vordergrund sein.',
+      'Ein Kürzel, das dein letztes Diktat in die Zwischenablage legt. Unter Linux muss Yap dafür im Vordergrund sein.',
     set: 'Kürzel festlegen',
     recording: 'Tasten drücken…',
     recordingHint: 'Drück die ganze Kombination auf einmal. Escape bricht ab.',
@@ -498,6 +500,7 @@ export const de: Messages = {
     sameAsHotkey: 'Deine Diktattaste nutzt diese Kombination schon. Wähl eine andere.',
     remove: 'Kürzel entfernen',
     fromAnywhere: (shortcut) => `${shortcut} kopiert es aus jeder App`,
+    fromAnywhereLinux: (shortcut) => `${shortcut} kopiert es, solange Yap im Vordergrund ist`,
   },
 
   dictionary: {

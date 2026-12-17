@@ -425,6 +425,8 @@ export const en = {
       'Your system only asks for the shortcut once per app start. Restart Yap to request it again.',
     restartConfirm: 'Restart',
     restartCancel: 'Not now',
+    restartBusy: 'Finish the current dictation before restarting Yap.',
+    replacementFailed: (key: string, reason: string) => `${reason} ${key} remains active.`,
     hint: 'macOS opens System Settings. Switch Yap on in the list, the status here updates by itself.',
     repairHint: 'Switched on already and still missing? An update can leave an outdated entry behind.',
     repair: 'Repair permissions',
@@ -501,7 +503,7 @@ export const en = {
     title: 'Copy last dictation',
     hint: 'A shortcut that puts your most recent dictation on the clipboard, from any app.',
     hintLinux:
-      'A shortcut that puts your most recent dictation on the clipboard, from any app. On Wayland, bring Yap forward so it can write the clipboard.',
+      'A shortcut that puts your most recent dictation on the clipboard. On Linux, bring Yap forward so it can write the clipboard.',
     set: 'Set shortcut',
     recording: 'Press the keys…',
     recordingHint: 'Press the whole combination at once. Escape cancels.',
@@ -513,6 +515,7 @@ export const en = {
     sameAsHotkey: 'Your dictation key already uses this combination. Pick another one.',
     remove: 'Remove the shortcut',
     fromAnywhere: (shortcut: string) => `${shortcut} copies it from any app`,
+    fromAnywhereLinux: (shortcut: string) => `${shortcut} copies it while Yap is in front`,
   },
 
   dictionary: {

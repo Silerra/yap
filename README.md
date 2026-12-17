@@ -183,13 +183,13 @@ Latency depends on the recording length, selected models, network, service load 
 
 For the default fn shortcut, set **System Settings → Keyboard → Press 🌐 key to → Do Nothing**. Otherwise macOS can also open the emoji picker or switch the input language.
 
-On Linux there is no permission prompt for a helper, and Yap cannot paste into other apps because Wayland does not allow one app to type into another. The dictation shortcut is registered through the desktop portal (`org.freedesktop.portal.GlobalShortcuts`); GNOME may ask once to allow it. Each result is saved to History; while Yap is in front it is also copied to the clipboard for Ctrl+V. On Wayland a background Yap cannot write the clipboard.
+On Linux there is no permission prompt for a helper, and Yap cannot paste into other apps because Wayland does not allow one app to type into another. The dictation shortcut is registered through the desktop portal (`org.freedesktop.portal.GlobalShortcuts`); GNOME may ask once to allow it. Each result is saved to History; while Yap is in front and **Keep on clipboard** is on, it is also copied to the clipboard for Ctrl+V. On Wayland a background Yap cannot write the clipboard.
 
 Permission status is visible in Settings. **Repair permissions** resets Yap's macOS permission entries if an older build left them inconsistent. You will need to allow access again afterward.
 
 ### Clipboard and local storage
 
-By default, automatic paste restores what you copied before. **Keep on clipboard** leaves the dictation available for reuse; **Copy last dictation** offers a separate shortcut. On Linux automatic paste is unavailable. **Keep on clipboard** is on by default for new Linux installs; existing settings stay as chosen. The text is saved to History and, while Yap is in front, also copied to the clipboard. On Wayland a dictation that finishes in the background stays in History; bring Yap forward to copy it. **Copy last dictation** needs Yap in front for the same reason.
+By default, automatic paste restores what you copied before. **Keep on clipboard** leaves the dictation available for reuse; **Copy last dictation** offers a separate shortcut. On Linux automatic paste is unavailable. **Keep on clipboard** is on by default for new Linux installs; existing settings stay as chosen. The text is saved to History. When **Keep on clipboard** is on and Yap is in front, it is also copied to the clipboard. On Wayland a dictation that finishes in the background stays in History; bring Yap forward to copy it. **Copy last dictation** needs Yap in front for the same reason.
 
 History is stored locally. Audio is retained locally for retry and is cleaned up by the app after seven days. This is not a memory-only recorder. Read the [privacy guide](docs/PRIVACY.md) for network requests, local files and sharing diagnostics safely.
 
