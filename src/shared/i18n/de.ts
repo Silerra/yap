@@ -201,6 +201,8 @@ export const de: Messages = {
       'Wenn du ein Diktat beendest, prüft Yap, welche App den Fokus hat. Hat diese App eine Regel, ersetzen ihr Schreibstil und ihr Feinschliff für dieses Diktat die Einstellungen oben.',
     description:
       'Verschiedene Apps brauchen verschiedene Texte: exakte Worte im Terminal, sorgfältige Formulierungen in Mails. Eine Regel gibt einer App ihren eigenen Stil und Feinschliff.',
+    linuxNotice:
+      'Unter Linux erkennt Yap nicht, welche App den Fokus hat. App-Regeln bleiben erhalten, sind aber inaktiv; Diktate nutzen die Einstellungen oben.',
     explainer: [
       'Eine Regel gilt für die App, in der du bist, wenn du die Taste loslässt, egal wo das Diktat angefangen hat.',
       'Aus in einer Regel lässt diese App ohne Feinschliff. Aus oben auf dieser Seite schaltet den Feinschliff überall ab, Regeln eingeschlossen.',
@@ -314,6 +316,9 @@ export const de: Messages = {
     keepOnClipboardOn: 'Jedes Diktat bleibt in der Zwischenablage und taucht in Clipboard-Managern auf.',
     keepOnClipboardOff:
       'Aus: Yap fügt ein und legt danach zurück, was du kopiert hattest. Clipboard-Manager sehen das Diktat nicht.',
+    keepOnClipboardLinuxOn:
+      'Ein: Yap kopiert jedes Diktat, solange Yap im Vordergrund ist. Im Hintergrund wird der Text nur im Verlauf gespeichert.',
+    keepOnClipboardLinuxOff: 'Aus: Yap speichert Diktate nur im Verlauf.',
     copyOnly: 'Kopiert jedes Diktat in die Zwischenablage.',
     showPill: 'Diktieranzeige einblenden',
     showPillHint: 'Eine kleine Anzeige unten am Bildschirm, während du diktierst.',
@@ -404,6 +409,11 @@ export const de: Messages = {
     listenerWaiting: 'Wartet auf Berechtigungen.',
     rebind: 'Kürzel erneut versuchen',
     rebinding: 'Wird erneut versucht…',
+    restartTitle: 'Yap neu starten?',
+    restartBody:
+      'Dein System fragt das Kürzel nur einmal pro App-Start ab. Starte Yap neu, um es erneut anzufordern.',
+    restartConfirm: 'Neu starten',
+    restartCancel: 'Nicht jetzt',
     hint: 'macOS öffnet die Systemeinstellungen. Schalte Yap in der Liste ein, der Status hier aktualisiert sich von selbst.',
     repairHint: 'Schon eingeschaltet und es fehlt trotzdem? Ein Update kann einen veralteten Eintrag hinterlassen.',
     repair: 'Berechtigungen reparieren',

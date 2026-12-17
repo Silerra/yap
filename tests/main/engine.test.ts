@@ -84,6 +84,7 @@ let focusNow: FocusInfo | null;
 let focusQueries: number;
 /** null: no Yap window has focus. */
 let ownTextField: boolean | null;
+let bridgeKind: NativeBridge['kind'];
 let engine: DictationEngine;
 
 const NOTES: FocusInfo = { appName: 'Notes', bundleIdentifier: 'com.apple.Notes', processIdentifier: 42 };
@@ -111,7 +112,7 @@ async function hold(ms: number): Promise<void> {
 beforeEach(() => {
   now = 1_000_000;
   vi.spyOn(Date, 'now').mockImplementation(() => now);
-  settings = { ...createDefaultSettings(), groqApiKeyEncrypted: 'cipher' };
+  settings = { ...createDefaultSettings(), groqApiKeyEncrypted: 'cipher', copyToClipboard: false };
   commands = [];
   statuses = [];
   pasted = [];
@@ -124,6 +125,7 @@ beforeEach(() => {
   focusNow = NOTES;
   focusQueries = 0;
   ownTextField = null;
+  bridgeKind = 'mac';
   rulesState.rules = [];
   historyState.entries = [];
 
@@ -148,6 +150,9 @@ beforeEach(() => {
   } as unknown as WebContents;
 
   const bridge = {
+    get kind() {
+      return bridgeKind;
+    },
     prepareClipboard,
     getFocus: async () => {
       focusQueries += 1;
@@ -260,6 +265,45 @@ describe('DictationEngine', () => {
     expect(pasted).toHaveLength(0);
     expect(clipboard.readText()).toBe('previous clipboard');
     expect(statuses.at(-1)?.title).toBe('Saved');
+  });
+
+  it('saves Linux dictations in History instead of claiming a background copy', async () => {
+    bridgeKind = 'linux';
+    ownTextField = null;
+    settings = { ...settings, copyToClipboard: true };
+    await hold(1_200);
+    await waitFor(() => statuses.at(-1)?.phase === 'done');
+
+    expect(pasted).toHaveLength(0);
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({
+      title: 'Saved',
+      delivery: 'saved',
+      detail: expect.stringContaining('history'),
+    });
+  });
+
+  it('copies Linux dictations while Yap is in front and copying is on', async () => {
+    bridgeKind = 'linux';
+    ownTextField = false;
+    settings = { ...settings, copyToClipboard: true };
+    await hold(1_200);
+    await waitFor(() => statuses.at(-1)?.phase === 'done');
+
+    expect(pasted).toHaveLength(0);
+    expect(clipboard.readText()).toBe('hallo welt!');
+    expect(statuses.at(-1)).toMatchObject({ title: 'Copied', delivery: 'copied' });
+  });
+
+  it('leaves the clipboard alone on Linux when copying is off', async () => {
+    bridgeKind = 'linux';
+    ownTextField = false;
+    settings = { ...settings, copyToClipboard: false };
+    await hold(1_200);
+    await waitFor(() => statuses.at(-1)?.phase === 'done');
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
   });
 
   it('copies instead when Accessibility blocks the paste', async () => {
@@ -459,6 +503,26 @@ describe('DictationEngine', () => {
     await engine.copyLastDictation();
     expect(clipboard.readText()).toBe('Das letzte Diktat.');
     expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Copied', delivery: 'copied', preview: 'Das letzte Diktat.' });
+  });
+
+  it('reports the last dictation as saved on Linux while Yap is in the background', async () => {
+    bridgeKind = 'linux';
+    ownTextField = null;
+    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+
+    await engine.copyLastDictation();
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Saved', delivery: 'saved', preview: 'Das letzte Diktat.' });
+  });
+
+  it('copies the last dictation on Linux while Yap is in front', async () => {
+    bridgeKind = 'linux';
+    ownTextField = false;
+    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+
+    await engine.copyLastDictation();
+    expect(clipboard.readText()).toBe('Das letzte Diktat.');
+    expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Copied', delivery: 'copied' });
   });
 
   it('says so when there is nothing to copy yet', async () => {

@@ -189,7 +189,7 @@ Permission status is visible in Settings. **Repair permissions** resets Yap's ma
 
 ### Clipboard and local storage
 
-By default, automatic paste restores what you copied before. **Keep on clipboard** leaves the dictation available for reuse; **Copy last dictation** offers a separate shortcut. On Linux automatic paste is unavailable. The text is saved to History and, while Yap is in front, also copied to the clipboard. On Wayland a dictation that finishes in the background stays in History; bring Yap forward to copy it. **Copy last dictation** needs Yap in front for the same reason.
+By default, automatic paste restores what you copied before. **Keep on clipboard** leaves the dictation available for reuse; **Copy last dictation** offers a separate shortcut. On Linux automatic paste is unavailable. **Keep on clipboard** is on by default for new Linux installs; existing settings stay as chosen. The text is saved to History and, while Yap is in front, also copied to the clipboard. On Wayland a dictation that finishes in the background stays in History; bring Yap forward to copy it. **Copy last dictation** needs Yap in front for the same reason.
 
 History is stored locally. Audio is retained locally for retry and is cleaned up by the app after seven days. This is not a memory-only recorder. Read the [privacy guide](docs/PRIVACY.md) for network requests, local files and sharing diagnostics safely.
 

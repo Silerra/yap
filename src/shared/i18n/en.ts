@@ -209,6 +209,8 @@ export const en = {
       'When you finish a dictation, Yap checks which app has the focus. If that app has a rule, its writing style and polish replace the settings above for that dictation.',
     description:
       'Different apps want different writing: exact words in a terminal, careful prose in mail. A rule gives one app its own style and polish.',
+    linuxNotice:
+      'On Linux, Yap cannot see which app has focus. App rules are kept but stay inactive; dictations use the settings above.',
     explainer: [
       'A rule applies to the app you are in when you let go of the key, wherever the dictation started.',
       'Off in a rule leaves that app unpolished. Off at the top of this page turns polishing off everywhere, rules included.',
@@ -323,6 +325,9 @@ export const en = {
     keepOnClipboardOn: 'Every dictation stays on the clipboard and shows up in clipboard managers.',
     keepOnClipboardOff:
       'Off: Yap pastes, then puts back what you had copied. Clipboard managers do not record the dictation.',
+    keepOnClipboardLinuxOn:
+      'On: Yap copies every dictation while Yap is in front. In the background, the text is only saved in History.',
+    keepOnClipboardLinuxOff: 'Off: Yap only saves dictations in History.',
     copyOnly: 'Copies every dictation to the clipboard.',
     showPill: 'Show the dictation pill',
     showPillHint: 'A small indicator at the bottom of the screen while you dictate.',
@@ -415,6 +420,11 @@ export const en = {
     listenerWaiting: 'Waiting for permissions.',
     rebind: 'Retry shortcut',
     rebinding: 'Retrying…',
+    restartTitle: 'Restart Yap?',
+    restartBody:
+      'Your system only asks for the shortcut once per app start. Restart Yap to request it again.',
+    restartConfirm: 'Restart',
+    restartCancel: 'Not now',
     hint: 'macOS opens System Settings. Switch Yap on in the list, the status here updates by itself.',
     repairHint: 'Switched on already and still missing? An update can leave an outdated entry behind.',
     repair: 'Repair permissions',

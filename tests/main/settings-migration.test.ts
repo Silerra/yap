@@ -258,6 +258,15 @@ describe('Linux hotkey safety', () => {
     });
   });
 
+  it('defaults copy-to-clipboard on for Linux while keeping an explicit off choice', () => {
+    withLinux(() => {
+      const linuxDefaults = createDefaultSettings();
+      expect(linuxDefaults.copyToClipboard).toBe(true);
+      expect(migrateSettings({}, linuxDefaults).copyToClipboard).toBe(true);
+      expect(migrateSettings({ copyToClipboard: false }, linuxDefaults).copyToClipboard).toBe(false);
+    });
+  });
+
   it('rejects updates that make copy-last or the dictation hotkey collide', () => {
     withLinux(() => {
       const linuxDefaults = createDefaultSettings();

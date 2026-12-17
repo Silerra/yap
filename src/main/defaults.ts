@@ -33,7 +33,9 @@ export function createDefaultSettings(): AppSettings {
           ? DEFAULT_HOTKEY_LINUX
           : DEFAULT_HOTKEY,
     autoPaste: true,
-    copyToClipboard: false,
+    // Linux cannot paste into other apps; copying while Yap is in front is
+    // the useful default. Existing installs keep their stored choice.
+    copyToClipboard: process.platform === 'linux',
     showOverlay: true,
     launchAtLogin: false,
     theme: 'system',

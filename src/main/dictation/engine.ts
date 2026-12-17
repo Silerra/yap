@@ -497,6 +497,20 @@ export class DictationEngine {
   }
 
   private async deliver(text: string, settings: AppSettings): Promise<Delivery> {
+    if (this.bridge.kind === 'linux') {
+      // Linux cannot paste into other apps, and a Wayland clipboard write is
+      // only reliable while a Yap window has focus. In the background the
+      // text stays in History instead of claiming it was copied.
+      if (settings.copyToClipboard) {
+        const ownTextField = await this.host.ownTextFieldFocused().catch(() => null);
+        if (ownTextField !== null) {
+          clipboard.writeText(text);
+          return 'copied';
+        }
+      }
+      return 'saved';
+    }
+
     if (settings.autoPaste) {
       // Cmd+V goes to whatever has focus right now. A Yap window in front
       // only takes the text into a focused text field.
@@ -544,10 +558,18 @@ export class DictationEngine {
       'paste-failed': status.copiedInstead,
       'no-target': status.copied,
     };
+    const details: Record<Delivery, string> = {
+      pasted: status.pastedAgain,
+      copied: status.onClipboard,
+      saved: status.inHistory,
+      'needs-accessibility': status.needsAccessibility,
+      'paste-failed': status.pasteFailed,
+      'no-target': status.noTarget,
+    };
     this.showResult({
       phase: 'done',
       title: titles[delivery],
-      detail: delivery === 'pasted' ? status.pastedAgain : status.onClipboard,
+      detail: details[delivery],
       preview: text,
       delivery,
     });
@@ -565,11 +587,36 @@ export class DictationEngine {
       this.showResult({ phase: 'error', title: status.nothingToCopy, detail: status.nothingToCopyDetail });
       return;
     }
+    if (this.bridge.kind === 'linux') {
+      const ownTextField = await this.host.ownTextFieldFocused().catch(() => null);
+      if (ownTextField === null) {
+        // The shortcut fires while another app has focus; a Wayland clipboard
+        // write is not reliable there, so only report the text in History.
+        this.showResult({
+          phase: 'done',
+          title: status.saved,
+          detail: status.lastCopiedLinux,
+          preview: entry.finalText,
+          delivery: 'saved',
+        });
+        return;
+      }
+      clipboard.writeText(entry.finalText);
+      this.showResult({
+        phase: 'done',
+        title: status.copied,
+        detail: status.lastCopied,
+        preview: entry.finalText,
+        delivery: 'copied',
+      });
+      return;
+    }
+
     clipboard.writeText(entry.finalText);
     this.showResult({
       phase: 'done',
       title: status.copied,
-      detail: TOGGLE_HOTKEY ? status.lastCopiedLinux : status.lastCopied,
+      detail: status.lastCopied,
       preview: entry.finalText,
       delivery: 'copied',
     });

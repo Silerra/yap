@@ -65,20 +65,26 @@ export function SettingsPage({ state, onState }: { state: AppState; onState: (ne
       </Card>
 
       <Card title={t.settings.afterDictating}>
-        <ToggleRow
-          title={t.settings.autoPaste}
-          description={t.settings.autoPasteHint}
-          checked={settings.autoPaste}
-          onChange={(autoPaste) => void update({ autoPaste })}
-        />
+        {state.platform !== 'linux' && (
+          <ToggleRow
+            title={t.settings.autoPaste}
+            description={t.settings.autoPasteHint}
+            checked={settings.autoPaste}
+            onChange={(autoPaste) => void update({ autoPaste })}
+          />
+        )}
         <ToggleRow
           title={t.settings.keepOnClipboard}
           description={
-            settings.autoPaste
+            state.platform === 'linux'
               ? settings.copyToClipboard
-                ? t.settings.keepOnClipboardOn
-                : t.settings.keepOnClipboardOff
-              : t.settings.copyOnly
+                ? t.settings.keepOnClipboardLinuxOn
+                : t.settings.keepOnClipboardLinuxOff
+              : settings.autoPaste
+                ? settings.copyToClipboard
+                  ? t.settings.keepOnClipboardOn
+                  : t.settings.keepOnClipboardOff
+                : t.settings.copyOnly
           }
           checked={settings.copyToClipboard}
           onChange={(copyToClipboard) => void update({ copyToClipboard })}

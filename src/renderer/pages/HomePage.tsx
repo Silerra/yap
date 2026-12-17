@@ -163,16 +163,18 @@ function LastDictation({ state, entry }: { state: AppState; entry: HistoryEntry 
               >
                 {copied ? t.common.copied : t.common.copy}
               </Button>
-              <Button
-                size="sm"
-                icon="paste"
-                variant="primary"
-                busy={busy === 'paste'}
-                title={t.home.pasteAgainHint}
-                onClick={() => void run('paste', () => window.yap.pasteHistoryEntry(entry.id, version === 'raw' && polished ? 'raw' : 'final'))}
-              >
-                {t.home.pasteAgain}
-              </Button>
+              {state.platform !== 'linux' && (
+                <Button
+                  size="sm"
+                  icon="paste"
+                  variant="primary"
+                  busy={busy === 'paste'}
+                  title={t.home.pasteAgainHint}
+                  onClick={() => void run('paste', () => window.yap.pasteHistoryEntry(entry.id, version === 'raw' && polished ? 'raw' : 'final'))}
+                >
+                  {t.home.pasteAgain}
+                </Button>
+              )}
             </>
           ) : (
             <Button

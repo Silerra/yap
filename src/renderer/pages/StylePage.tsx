@@ -26,11 +26,12 @@ interface SelectProps<T> {
   value: T;
   onChange: (value: T) => void;
   label: string;
+  disabled?: boolean;
   /** Set by a wrapping Tooltip. */
   'aria-describedby'?: string;
 }
 
-function StyleSelect({ value, onChange, label, ...rest }: SelectProps<StyleMode>) {
+function StyleSelect({ value, onChange, label, disabled, ...rest }: SelectProps<StyleMode>) {
   const t = useT();
   return (
     <select
@@ -38,6 +39,7 @@ function StyleSelect({ value, onChange, label, ...rest }: SelectProps<StyleMode>
       aria-label={label}
       aria-describedby={rest['aria-describedby']}
       value={value}
+      disabled={disabled}
       onChange={(event) => onChange(event.target.value as StyleMode)}
     >
       {STYLE_MODES.map((style) => (
@@ -50,7 +52,7 @@ function StyleSelect({ value, onChange, label, ...rest }: SelectProps<StyleMode>
 }
 
 /** A rule picks a level for its app, or Off to leave that app unpolished. */
-function LevelSelect({ value, onChange, label, ...rest }: SelectProps<RuleLevel>) {
+function LevelSelect({ value, onChange, label, disabled, ...rest }: SelectProps<RuleLevel>) {
   const t = useT();
   return (
     <select
@@ -58,6 +60,7 @@ function LevelSelect({ value, onChange, label, ...rest }: SelectProps<RuleLevel>
       aria-label={label}
       aria-describedby={rest['aria-describedby']}
       value={value}
+      disabled={disabled}
       onChange={(event) => onChange(event.target.value as RuleLevel)}
     >
       {POLISH_LEVELS.map(({ value: level }) => (
@@ -74,6 +77,9 @@ function AppRules({ state }: { state: AppState }) {
   const { error, run } = useAction();
   const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  // Linux gives no portable focus information, so rules cannot be resolved
+  // or edited there. Keep them visible and explain why they do nothing.
+  const locked = state.platform === 'linux';
   const rules = showAll ? state.appRules : state.appRules.slice(0, COLLAPSED_RULES);
   const [app, setApp] = useState('');
   const [style, setStyle] = useState<StyleMode>('conversation');
@@ -103,7 +109,13 @@ function AppRules({ state }: { state: AppState }) {
 
   const addButton = (
     <Tooltip text={t.rules.addTip} align="end">
-      <Button size="sm" variant="secondary" icon="plus" onClick={() => setAdding(true)} disabled={adding}>
+      <Button
+        size="sm"
+        variant="secondary"
+        icon="plus"
+        onClick={() => setAdding(true)}
+        disabled={adding || locked}
+      >
         {t.rules.addRule}
       </Button>
     </Tooltip>
@@ -120,6 +132,7 @@ function AppRules({ state }: { state: AppState }) {
       description={t.rules.description}
       action={state.appRules.length > 0 ? addButton : undefined}
     >
+      {locked && <Notice tone="warning">{t.rules.linuxNotice}</Notice>}
       <ul className="explainer">
         {t.rules.explainer.map((line) => (
           <li key={line}>{line}</li>
@@ -140,6 +153,7 @@ function AppRules({ state }: { state: AppState }) {
                 <StyleSelect
                   label={t.rules.styleFor(rule.label)}
                   value={rule.styleMode}
+                  disabled={locked}
                   onChange={(styleMode) => void run('rule', () => window.yap.updateAppRule(rule.appIdentifier, styleMode, rule.enhancementLevel))}
                 />
               </Tooltip>
@@ -147,6 +161,7 @@ function AppRules({ state }: { state: AppState }) {
                 <LevelSelect
                   label={t.rules.polishFor(rule.label)}
                   value={rule.enhancementLevel}
+                  disabled={locked}
                   onChange={(enhancementLevel) => void run('rule', () => window.yap.updateAppRule(rule.appIdentifier, rule.styleMode, enhancementLevel))}
                 />
               </Tooltip>
@@ -155,6 +170,7 @@ function AppRules({ state }: { state: AppState }) {
                   type="button"
                   className="icon-button"
                   aria-label={t.rules.removeFor(rule.label)}
+                  disabled={locked}
                   onClick={() => void run('rule', () => window.yap.removeAppRule(rule.appIdentifier))}
                 >
                   <Icon name="x" size={14} />
@@ -170,7 +186,7 @@ function AppRules({ state }: { state: AppState }) {
         </div>
       )}
 
-      {adding &&
+      {adding && !locked &&
         (candidates.length === 0 ? (
           <div className="rule-add">
             <span className="muted">{t.rules.noCandidates}</span>
