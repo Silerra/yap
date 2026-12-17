@@ -13,6 +13,7 @@ const keyState = vi.hoisted(() => ({ set: true }));
 const rulesState = vi.hoisted(() => ({ rules: [] as AppRule[] }));
 const historyState = vi.hoisted(() => ({
   entries: [] as Array<{ id: string; appName?: string; styleMode?: string; appRule?: string; status?: string; finalText?: string }>,
+  flush: async () => undefined as void,
 }));
 
 vi.mock('../../src/main/dictation/pipeline', async (importOriginal) => ({
@@ -49,6 +50,7 @@ vi.mock('../../src/main/history', () => ({
     historyState.entries = historyState.entries.filter((entry) => entry.id !== id);
     return historyState.entries;
   },
+  flushHistory: () => historyState.flush(),
 }));
 vi.mock('../../src/main/groq', () => ({ prewarmGroq: vi.fn() }));
 vi.mock('../../src/main/secrets', () => ({ isGroqKeySet: () => keyState.set }));
@@ -84,6 +86,8 @@ let focusNow: FocusInfo | null;
 let focusQueries: number;
 /** null: no Yap window has focus. */
 let ownTextField: boolean | null;
+let ownTextFieldProbe: Promise<boolean | null> | null;
+let ownTextFieldProbes: number;
 let bridgeKind: NativeBridge['kind'];
 let engine: DictationEngine;
 
@@ -125,9 +129,12 @@ beforeEach(() => {
   focusNow = NOTES;
   focusQueries = 0;
   ownTextField = null;
+  ownTextFieldProbe = null;
+  ownTextFieldProbes = 0;
   bridgeKind = 'mac';
   rulesState.rules = [];
   historyState.entries = [];
+  historyState.flush = async () => undefined;
 
   pipeline.transcribe.mockReset().mockResolvedValue({ text: 'hallo welt', source: 'cloud', uploadBytes: 1200 });
   pipeline.polish.mockReset().mockImplementation(async ({ text }: { text: string }) => ({ text: `${text}!`, durationMs: 5 }));
@@ -175,7 +182,10 @@ beforeEach(() => {
       broadcastHistory: () => undefined,
       notify,
       notifyHotkey: () => undefined,
-      ownTextFieldFocused: async () => ownTextField,
+      ownTextFieldFocused: async () => {
+        ownTextFieldProbes += 1;
+        return ownTextFieldProbe ?? ownTextField;
+      },
     },
     bridge,
   );
@@ -332,6 +342,89 @@ describe('DictationEngine', () => {
 
     expect(clipboard.readText()).toBe('previous clipboard');
     expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
+  });
+
+  it('skips a Linux foreground copy when copying is turned off during the focus probe', async () => {
+    bridgeKind = 'linux';
+    settings = { ...settings, copyToClipboard: true };
+    let finishProbe!: (value: boolean | null) => void;
+    ownTextFieldProbe = new Promise((resolve) => {
+      finishProbe = resolve;
+    });
+
+    engine.handleHotkey({ type: 'down' });
+    await flush();
+    now += 1_200;
+    engine.handleHotkey({ type: 'up' });
+    await waitFor(() => ownTextFieldProbes === 1);
+
+    settings = { ...settings, copyToClipboard: false };
+    finishProbe(false);
+    await waitFor(() => statuses.at(-1)?.phase === 'done');
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
+  });
+
+  it('waits for the History write before reporting Saved on Linux', async () => {
+    bridgeKind = 'linux';
+    ownTextField = null;
+    settings = { ...settings, copyToClipboard: false };
+    let finishFlush!: () => void;
+    let flushStarted = false;
+    historyState.flush = () =>
+      new Promise((resolve) => {
+        flushStarted = true;
+        finishFlush = resolve;
+      });
+
+    engine.handleHotkey({ type: 'down' });
+    await flush();
+    now += 1_200;
+    engine.handleHotkey({ type: 'up' });
+    await waitFor(() => flushStarted);
+
+    expect(statuses.at(-1)?.phase).not.toBe('done');
+    finishFlush();
+    await waitFor(() => statuses.at(-1)?.phase === 'done');
+    expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
+  });
+
+  it('does not report Saved on Linux when the History write fails', async () => {
+    bridgeKind = 'linux';
+    ownTextField = null;
+    settings = { ...settings, copyToClipboard: false };
+    historyState.flush = async () => {
+      throw new Error('disk full');
+    };
+
+    await hold(1_200);
+    await waitFor(() => statuses.at(-1)?.phase === 'error');
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({
+      title: 'Dictation failed',
+      detail: 'The dictation could not be saved in History.',
+    });
+    expect(statuses.some((status) => status.title === 'Saved')).toBe(false);
+  });
+
+  it('copies an explicitly redelivered History entry on Linux even with copying off', async () => {
+    bridgeKind = 'linux';
+    ownTextField = null;
+    settings = { ...settings, copyToClipboard: false };
+    clipboard.writeText('older clipboard');
+
+    await engine.pasteAgain('Der gewählte Text.');
+
+    expect(clipboard.readText()).toBe('Der gewählte Text.');
+    expect(statuses.at(-1)).toMatchObject({
+      phase: 'done',
+      title: 'Copied',
+      detail: 'The text is on your clipboard.',
+      delivery: 'copied',
+      preview: 'Der gewählte Text.',
+    });
   });
 
   it('copies instead when Accessibility blocks the paste', async () => {

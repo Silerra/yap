@@ -65,7 +65,7 @@ export const de: Messages = {
     transcribing: 'Transkribiert…',
     holdHint: 'Halte {key} gedrückt. Sprich. Lass los. Zweimal tippen für freihändig.',
     holdHintLinux:
-      'Drück {key} zum Starten, erneut drücken zum Beenden. Der Text wird im Verlauf gespeichert; solange Yap im Vordergrund ist, landet er auch in der Zwischenablage.',
+      'Drück {key} zum Starten, erneut drücken zum Beenden. Der Text wird im Verlauf gespeichert; mit „In der Zwischenablage behalten“ an landet er auch in der Zwischenablage, solange Yap im Vordergrund ist.',
     showIssues: 'Zeigen, was',
     hideIssues: 'Ausblenden',
     issueCount: (count) => {
@@ -353,7 +353,7 @@ export const de: Messages = {
     welcomeLead:
       'Taste halten, sprechen, loslassen. Deine Worte erscheinen dort, wo du gerade schreibst, mit optionaler Textüberarbeitung.',
     welcomeLeadLinux:
-      'Taste drücken zum Starten, erneut drücken zum Beenden. Deine Worte werden im Verlauf gespeichert; solange Yap im Vordergrund ist, landen sie auch in der Zwischenablage und können überall eingefügt werden, mit optionaler Textüberarbeitung.',
+      'Taste drücken zum Starten, erneut drücken zum Beenden. Deine Worte werden im Verlauf gespeichert; mit „In der Zwischenablage behalten“ an landen sie auch in der Zwischenablage, solange Yap im Vordergrund ist, und können überall eingefügt werden, mit optionaler Textüberarbeitung.',
     start: 'Yap einrichten',
     engineTitle: 'Wie soll Yap transkribieren?',
     engineLead: 'Du kannst das jederzeit unter Engine ändern.',
@@ -372,14 +372,14 @@ export const de: Messages = {
     permissionsTitle: 'Zugriff erlauben',
     permissionsLead: 'Yap muss dich hören und in andere Apps einfügen können. Jeder Schalter aktualisiert sich hier live.',
     permissionsLeadLinux:
-      'Yap muss dich hören. Unter Linux wird der Text im Verlauf gespeichert statt automatisch in andere Apps eingefügt zu werden; solange Yap im Vordergrund ist, landet er auch in der Zwischenablage. GNOME fragt einmal, ob Yap das Diktierkürzel verwenden darf.',
+      'Yap muss dich hören. Unter Linux wird der Text im Verlauf gespeichert statt automatisch in andere Apps eingefügt zu werden; mit „In der Zwischenablage behalten“ an landet er auch in der Zwischenablage, solange Yap im Vordergrund ist. GNOME fragt einmal, ob Yap das Diktierkürzel verwenden darf.',
     reopenHint:
       'Nachdem du die Eingabeüberwachung erlaubt hast, bietet macOS vielleicht an, Yap zu beenden und neu zu öffnen. Später reicht: Yap übernimmt die Berechtigung ohne Neustart.',
     skip: 'Vorerst überspringen',
     shortcutTitle: 'Wähl deine Taste',
     shortcutLead: 'Halte sie gedrückt, während du sprichst. Tipp zweimal für freihändiges Diktieren und noch einmal zum Beenden.',
     shortcutLeadLinux:
-      'Drücken startet, erneut drücken beendet. GNOME fragt einmal, ob Yap die Taste verwenden darf. Deine Worte werden im Verlauf gespeichert und, solange Yap im Vordergrund ist, auch in der Zwischenablage für jede App.',
+      'Drücken startet, erneut drücken beendet. GNOME fragt einmal, ob Yap die Taste verwenden darf. Deine Worte werden im Verlauf gespeichert; mit „In der Zwischenablage behalten“ an landen sie außerdem in der Zwischenablage, solange Yap im Vordergrund ist, zum Einfügen in jede App.',
     tryTitle: 'Ausprobieren',
     finish: 'Yap verwenden',
     testerInactive: 'Die Tastenerkennung läuft noch nicht. Sieh im Schritt Zugriff nach.',
@@ -390,7 +390,7 @@ export const de: Messages = {
   tryIt: {
     hint: 'Klick in das Feld, halte {key} gedrückt, sag einen Satz und lass los.',
     hintLinux:
-      'Klick in das Feld, drück {key}, sag einen Satz und drück {key} erneut. Solange Yap im Vordergrund ist, landet der Text auch in der Zwischenablage; füg ihn mit Strg+V in das Feld oder eine beliebige App ein.',
+      'Klick in das Feld, drück {key}, sag einen Satz und drück {key} erneut. Mit „In der Zwischenablage behalten“ an landet der Text auch in der Zwischenablage, solange Yap im Vordergrund ist; füg ihn mit Strg+V in das Feld oder eine beliebige App ein. Ist die Option aus, kopier den Text stattdessen aus dem Verlauf.',
     placeholder: 'Hier landen deine Worte…',
   },
 
@@ -415,7 +415,8 @@ export const de: Messages = {
     restartConfirm: 'Neu starten',
     restartCancel: 'Nicht jetzt',
     restartBusy: 'Schließ das laufende Diktat ab, bevor du Yap neu startest.',
-    replacementFailed: (key: string, reason: string) => `${reason} ${key} bleibt aktiv.`,
+    replacementFailed: (key: string, reason: string, active: boolean) =>
+      active ? `${reason} ${key} bleibt aktiv.` : `${reason} ${key} ist nicht aktiv.`,
     hint: 'macOS öffnet die Systemeinstellungen. Schalte Yap in der Liste ein, der Status hier aktualisiert sich von selbst.',
     repairHint: 'Schon eingeschaltet und es fehlt trotzdem? Ein Update kann einen veralteten Eintrag hinterlassen.',
     repair: 'Berechtigungen reparieren',
@@ -427,7 +428,7 @@ export const de: Messages = {
     recordingHint: 'Drück die Taste oder Kombination. Escape bricht ab.',
     idleHint: 'Halten zum Sprechen, zweimal tippen für freihändig.',
     idleHintLinux:
-      'Drücken startet die Aufnahme, erneut drücken beendet sie. Der Text wird im Verlauf gespeichert und kopiert, solange Yap im Vordergrund ist.',
+      'Drücken startet die Aufnahme, erneut drücken beendet sie. Der Text wird im Verlauf gespeichert; mit „In der Zwischenablage behalten“ an wird er auch kopiert, solange Yap im Vordergrund ist.',
     pressKey: 'Taste drücken…',
     needsCombination:
       'Ein globales Kürzel braucht eine reguläre Taste. Halte Strg, Alt oder Umschalt und drück eine Taste.',
@@ -591,6 +592,7 @@ export const de: Messages = {
     nothingHeardDetailLinux: 'Es war nichts zu hören. Sprich etwas länger und drück die Taste dann erneut zum Beenden.',
     noSpeech: 'In der Aufnahme wurde keine Sprache erkannt.',
     dictationFailed: 'Diktat fehlgeschlagen',
+    historySaveFailed: 'Das Diktat konnte nicht im Verlauf gespeichert werden.',
     doneIn: (time) => `Fertig in ${time}.`,
     pasted: 'Eingefügt',
     copied: 'Kopiert',
@@ -601,7 +603,7 @@ export const de: Messages = {
     needsAccessibility: 'Schalte die Bedienungshilfen für Yap ein, damit Yap automatisch einfügt. Der Text liegt in der Zwischenablage.',
     pasteFailed: 'Das Einfügen ist fehlgeschlagen, der Text liegt in der Zwischenablage.',
     pasteUnavailableLinux:
-      'Unter Linux darf Yap nicht in andere Apps einfügen. Der Text wird im Verlauf gespeichert; solange Yap im Vordergrund ist, landet er auch in der Zwischenablage für Strg+V.',
+      'Unter Linux darf Yap nicht in andere Apps einfügen. Der Text wird im Verlauf gespeichert; mit „In der Zwischenablage behalten“ an landet er auch in der Zwischenablage für Strg+V, solange Yap im Vordergrund ist.',
     noTarget: 'Kein Textfeld hatte den Fokus, deshalb liegt der Text in der Zwischenablage.',
     pastedAgain: 'Erneut eingefügt.',
     lastCopied: 'Dein letztes Diktat liegt in der Zwischenablage.',

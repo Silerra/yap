@@ -72,7 +72,7 @@ export const en = {
     /** {key} is the dictation key as a keycap. */
     holdHint: 'Hold {key}. Speak. Release. Double-tap for hands-free.',
     holdHintLinux:
-      'Press {key} to start, press it again to stop. The text is saved in History; while Yap is in front, it also goes to your clipboard.',
+      'Press {key} to start, press it again to stop. The text is saved in History; with Keep on clipboard on, it also goes to your clipboard while Yap is in front.',
     showIssues: 'Show what',
     hideIssues: 'Hide',
     issueCount: (count: number) => {
@@ -362,7 +362,7 @@ export const en = {
     welcomeTitle: 'Welcome to Yap',
     welcomeLead: 'Hold a key, speak, release. Your words appear wherever you are typing, with optional text cleanup.',
     welcomeLeadLinux:
-      'Press a key to start, press it again to stop. Your words are saved in History; while Yap is in front, they also land on the clipboard, ready to paste wherever you are typing, with optional text cleanup.',
+      'Press a key to start, press it again to stop. Your words are saved in History; with Keep on clipboard on, they also land on the clipboard while Yap is in front, ready to paste wherever you are typing, with optional text cleanup.',
     start: 'Set up Yap',
     engineTitle: 'How should Yap transcribe?',
     engineLead: 'You can switch any time under Engine.',
@@ -382,14 +382,14 @@ export const en = {
     permissionsTitle: 'Allow access',
     permissionsLead: 'Yap needs to hear you and to paste into other apps. Each switch updates here live.',
     permissionsLeadLinux:
-      'Yap needs to hear you. On Linux the text is saved in History instead of being pasted into other apps; while Yap is in front it also goes to the clipboard. GNOME asks once to allow the dictation shortcut.',
+      'Yap needs to hear you. On Linux the text is saved in History instead of being pasted into other apps; with Keep on clipboard on, it also goes to the clipboard while Yap is in front. GNOME asks once to allow the dictation shortcut.',
     reopenHint:
       'After you allow Input Monitoring, macOS may offer to quit and reopen Yap. Later is enough: Yap picks up the permission without a restart.',
     skip: 'Skip for now',
     shortcutTitle: 'Pick your key',
     shortcutLead: 'Hold it while you talk. Tap it twice to dictate hands-free, tap once more to finish.',
     shortcutLeadLinux:
-      'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut. Your words are saved in History and, while Yap is in front, also on the clipboard for pasting into any app.',
+      'Press it to start, press it again to stop. GNOME asks once whether Yap may use the shortcut. Your words are saved in History and, with Keep on clipboard on, also on the clipboard while Yap is in front for pasting into any app.',
     tryTitle: 'Try it',
     finish: 'Start using Yap',
     testerInactive: 'The shortcut listener is not running yet. Check the access step.',
@@ -401,7 +401,7 @@ export const en = {
     /** {key} is the dictation key as a keycap. */
     hint: 'Click into the box, hold {key}, say a sentence and let go.',
     hintLinux:
-      'Click into the box, press {key}, say a sentence and press {key} again. While Yap is in front, the text also goes to your clipboard; paste it into the box or any app with Ctrl+V.',
+      'Click into the box, press {key}, say a sentence and press {key} again. With Keep on clipboard on, the text also goes to your clipboard while Yap is in front; paste it into the box or any app with Ctrl+V. With it off, copy the text from History instead.',
     placeholder: 'Your words land here…',
   },
 
@@ -426,7 +426,8 @@ export const en = {
     restartConfirm: 'Restart',
     restartCancel: 'Not now',
     restartBusy: 'Finish the current dictation before restarting Yap.',
-    replacementFailed: (key: string, reason: string) => `${reason} ${key} remains active.`,
+    replacementFailed: (key: string, reason: string, active: boolean) =>
+      active ? `${reason} ${key} remains active.` : `${reason} ${key} is not active.`,
     hint: 'macOS opens System Settings. Switch Yap on in the list, the status here updates by itself.',
     repairHint: 'Switched on already and still missing? An update can leave an outdated entry behind.',
     repair: 'Repair permissions',
@@ -438,7 +439,7 @@ export const en = {
     recordingHint: 'Press the key or combination. Escape cancels.',
     idleHint: 'Hold it to talk, double tap for hands-free.',
     idleHintLinux:
-      'Press it to start recording, press it again to stop. The text is saved in History and copied while Yap is in front.',
+      'Press it to start recording, press it again to stop. The text is saved in History; with Keep on clipboard on, it is also copied while Yap is in front.',
     pressKey: 'Press a key…',
     needsCombination:
       'A global shortcut needs a regular key. Hold Ctrl, Alt or Shift and press a key.',
@@ -605,6 +606,7 @@ export const en = {
     nothingHeardDetailLinux: 'Nothing was heard. Speak a little longer, then press the key again to stop.',
     noSpeech: 'No speech was detected in the recording.',
     dictationFailed: 'Dictation failed',
+    historySaveFailed: 'The dictation could not be saved in History.',
     doneIn: (time: string) => `Done in ${time}.`,
     pasted: 'Pasted',
     copied: 'Copied',
@@ -615,7 +617,7 @@ export const en = {
     needsAccessibility: 'Turn on Accessibility for Yap to paste automatically. The text is on your clipboard.',
     pasteFailed: 'Pasting failed, the text is on your clipboard.',
     pasteUnavailableLinux:
-      'Linux does not let Yap paste into other apps. The text is saved in History; while Yap is in front, it also goes to your clipboard for Ctrl+V.',
+      'Linux does not let Yap paste into other apps. The text is saved in History; with Keep on clipboard on, it also goes to your clipboard for Ctrl+V while Yap is in front.',
     noTarget: 'No text field was focused, so the text is on your clipboard.',
     pastedAgain: 'Pasted again.',
     lastCopied: 'Your last dictation is on the clipboard.',

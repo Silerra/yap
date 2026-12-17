@@ -84,6 +84,38 @@ describe('the dictionaries', () => {
     expect(MESSAGES.de.settings.aboutText('1.0')).toContain('{author}');
   });
 
+  it('states whether a failed shortcut replacement kept a binding', () => {
+    expect(MESSAGES.en.permissions.replacementFailed('Ctrl+Alt+Space', 'Refused.', true)).toBe(
+      'Refused. Ctrl+Alt+Space remains active.',
+    );
+    expect(MESSAGES.en.permissions.replacementFailed('Ctrl+Alt+Space', 'Refused.', false)).toBe(
+      'Refused. Ctrl+Alt+Space is not active.',
+    );
+    expect(MESSAGES.de.permissions.replacementFailed('Strg+Alt+Leertaste', 'Abgelehnt.', true)).toBe(
+      'Abgelehnt. Strg+Alt+Leertaste bleibt aktiv.',
+    );
+    expect(MESSAGES.de.permissions.replacementFailed('Strg+Alt+Leertaste', 'Abgelehnt.', false)).toBe(
+      'Abgelehnt. Strg+Alt+Leertaste ist nicht aktiv.',
+    );
+  });
+
+  it('explains the Linux clipboard instructions depend on Keep on clipboard', () => {
+    for (const locale of ['en', 'de'] as const) {
+      const messages = MESSAGES[locale];
+      const setting = locale === 'en' ? 'Keep on clipboard' : 'In der Zwischenablage behalten';
+      const hints = [
+        messages.home.holdHintLinux,
+        messages.setup.welcomeLeadLinux,
+        messages.setup.permissionsLeadLinux,
+        messages.setup.shortcutLeadLinux,
+        messages.tryIt.hintLinux,
+        messages.hotkey.idleHintLinux,
+        messages.status.pasteUnavailableLinux,
+      ];
+      for (const hint of hints) expect(hint).toContain(setting);
+    }
+  });
+
   it('describe every model Yap offers', () => {
     const ids = [...CLOUD_MODELS, ...LOCAL_MODELS, ...REWRITE_MODELS].map((model) => model.id);
     for (const locale of ['en', 'de'] as Locale[]) {

@@ -61,13 +61,16 @@ function scheduleSave(): void {
   }, SAVE_DELAY_MS);
 }
 
-/** Writes pending changes immediately. Called on quit. */
+/** Writes the current History to disk immediately. Called on quit and before
+    Linux reports a History-only dictation as saved. */
 export async function flushHistory(): Promise<void> {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
-    await writeJsonFile(getHistoryPath(), entries ?? [], false);
   }
+  // Never create an empty file if History has not been loaded yet.
+  if (!entries) return;
+  await writeJsonFile(getHistoryPath(), entries, false);
 }
 
 function commit(next: HistoryEntry[]): HistoryEntry[] {

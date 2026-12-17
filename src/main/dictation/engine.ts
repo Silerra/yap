@@ -21,7 +21,7 @@ import { resolveStyleForApp, loadAppRules } from '../app-rules';
 import { deleteAudioRecording, readAudioRecording, writeAudioRecording } from '../audio-store';
 import { applyCorrections, loadCorrections, loadDictionary } from '../dictionary';
 import { prewarmGroq } from '../groq';
-import { addHistoryEntry, loadHistory, removeHistoryEntry, updateHistoryEntry } from '../history';
+import { addHistoryEntry, flushHistory, loadHistory, removeHistoryEntry, updateHistoryEntry } from '../history';
 import { currentLocale, t } from '../i18n';
 import type { HotkeySignal, NativeBridge } from '../native';
 import { isGroqKeySet } from '../secrets';
@@ -459,20 +459,26 @@ export class DictationEngine {
     });
 
     await persisted;
-    await this.updateEntry(historyId, {
-      rawText,
-      finalText: polished.text,
-      transcriptionSource: outcome.source,
-      styleMode: style.styleMode,
-      enhancementLevel: style.enhancementLevel,
-      appName: focus?.appName,
-      appBundleId: focus?.bundleIdentifier,
-      status: 'success',
-      errorMessage: polished.notice,
-      latencyMs: metrics.totalMs,
-      rewriteModel: polished.model,
-      appRule: style.matchedApp,
-    });
+    const durable = delivery === 'saved' && this.bridge.kind === 'linux';
+    const saved = await this.updateEntry(
+      historyId,
+      {
+        rawText,
+        finalText: polished.text,
+        transcriptionSource: outcome.source,
+        styleMode: style.styleMode,
+        enhancementLevel: style.enhancementLevel,
+        appName: focus?.appName,
+        appBundleId: focus?.bundleIdentifier,
+        status: 'success',
+        errorMessage: polished.notice,
+        latencyMs: metrics.totalMs,
+        rewriteModel: polished.model,
+        appRule: style.matchedApp,
+      },
+      durable,
+    );
+    if (durable && !saved) throw new Error(t().status.historySaveFailed);
 
     this.showResult(this.describeDelivery(delivery, polished.text, metrics, polished.notice));
   }
@@ -509,7 +515,8 @@ export class DictationEngine {
       // switch now, so turning it off during processing also stops this write.
       if (this.host.getSettings().copyToClipboard) {
         const ownTextField = await this.host.ownTextFieldFocused().catch(() => null);
-        if (ownTextField !== null) {
+        // The preference may be turned off while the probe is pending.
+        if (ownTextField !== null && this.host.getSettings().copyToClipboard) {
           clipboard.writeText(text);
           return 'copied';
         }
@@ -553,9 +560,23 @@ export class DictationEngine {
    * Yap window out of the way first, so the app behind it is the target.
    */
   async pasteAgain(text: string): Promise<void> {
+    const { status } = t();
+    if (this.bridge.kind === 'linux') {
+      // Linux cannot deliver a paste, so an explicit History redelivery copies
+      // the chosen text while Yap is still in front, independent of the
+      // automatic Keep on clipboard preference.
+      clipboard.writeText(text);
+      this.showResult({
+        phase: 'done',
+        title: status.copied,
+        detail: status.onClipboard,
+        preview: text,
+        delivery: 'copied',
+      });
+      return;
+    }
     const settings = this.host.getSettings();
     const delivery = await this.deliver(text, { ...settings, autoPaste: true });
-    const { status } = t();
     const titles: Record<Delivery, string> = {
       pasted: status.pasted,
       copied: status.copied,
@@ -663,12 +684,21 @@ export class DictationEngine {
     }
   }
 
-  private async updateEntry(id: string, patch: Parameters<typeof updateHistoryEntry>[1]): Promise<void> {
+  private async updateEntry(
+    id: string,
+    patch: Parameters<typeof updateHistoryEntry>[1],
+    durable = false,
+  ): Promise<boolean> {
     try {
       const { entries } = await updateHistoryEntry(id, patch);
+      // When Linux reports Saved instead of copying, History is the only
+      // recoverable copy, so success has to wait for the disk write.
+      if (durable) await flushHistory();
       this.host.broadcastHistory(entries);
+      return true;
     } catch (error) {
       console.warn('[yap] history entry could not be updated:', errorMessage(error));
+      return false;
     }
   }
 

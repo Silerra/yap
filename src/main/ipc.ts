@@ -122,7 +122,10 @@ export function registerIpcHandlers(controller: IpcController): void {
     controller.openPermissionSettings(requirePermissionKind(kind)),
   );
   handle('permissions:repair', () => controller.repairPermissions());
-  handle('permissions:rebindHotkey', () => controller.rebindHotkey());
+  handle('permissions:rebindHotkey', (event) => {
+    if (!controller.isMainWindow(event.sender)) throw new Error('The shortcut retry is only available in the main window.');
+    return controller.rebindHotkey();
+  });
   handle('permissions:refresh', () => controller.refreshPermissions());
   handle('system:openKeyboardSettings', () => controller.openKeyboardSettings());
 

@@ -551,6 +551,7 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
   const hotkeyChanged =
     previous.hotkey.keyCode !== settings.hotkey.keyCode || previous.hotkey.modifiers !== settings.hotkey.modifiers;
   let replacementError: HotkeyErrorCode | null = null;
+  let replacementActive = false;
   if (hotkeyChanged) {
     // On Linux the shortcut also stops a running recording. End it before the
     // old binding is retired, so the session keeps its normal stop path.
@@ -564,6 +565,7 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
         settings = { ...settings, hotkey: previous.hotkey };
         await saveSettings(settings);
         replacementError = status.error;
+        replacementActive = status.active;
       }
     } catch (error) {
       console.warn('[yap] listen failed:', error);
@@ -573,6 +575,7 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
         settings = { ...settings, hotkey: previous.hotkey };
         await saveSettings(settings);
         replacementError = 'listener-failed';
+        replacementActive = bridge.getListenerStatus().active;
       }
     }
   }
@@ -607,7 +610,7 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
   patch({ settings: state.settings, engine: state.engine });
   if (replacementError) {
     const kept = hotkeyLabel(previous.hotkey, t().keys);
-    throw new Error(t().permissions.replacementFailed(kept, t().hotkey.errors[replacementError]));
+    throw new Error(t().permissions.replacementFailed(kept, t().hotkey.errors[replacementError], replacementActive));
   }
   return state;
 }
@@ -836,6 +839,12 @@ async function bootstrap(): Promise<void> {
       const entry = (await loadHistory()).find((candidate) => candidate.id === id);
       const text = version === 'raw' ? entry?.rawText : entry?.finalText;
       if (!text) throw new Error(t().status.noTextToPaste);
+      if (bridge.kind === 'linux') {
+        // Linux cannot paste into another app. Explicit History redelivery
+        // copies the chosen text while Yap still has focus.
+        await engine.pasteAgain(text);
+        return;
+      }
       // The user asked for it: Yap steps aside, and macOS gives the focus back
       // to the app behind it. Yap itself activates nothing.
       const window = liveWindow(mainWindow);
