@@ -239,6 +239,32 @@ describe('LinuxBridge', () => {
     }
   });
 
+  it('does not let the retained timer overwrite a failed replacement', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new LinuxBridge(1_000);
+      await bridge.listen(DEFAULT_HOTKEY_LINUX);
+      shortcuts.__failRegistration(true);
+      const failed = await bridge.listen({
+        keyCode: 40,
+        modifiers: MODIFIER_FLAGS.control | MODIFIER_FLAGS.option,
+        label: 'Ctrl+Alt+K',
+      });
+      expect(failed.error).toBe('listener-failed');
+
+      vi.advanceTimersByTime(5_000);
+      expect(bridge.getListenerStatus()).toMatchObject({
+        active: true,
+        error: 'listener-failed',
+        verified: false,
+      });
+      shortcuts.__trigger('Control+Alt+Space');
+      expect(bridge.getListenerStatus()).toMatchObject({ active: true, error: null, verified: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('re-registers the same key on restart, so a failed portal bind can recover', async () => {
     const bridge = new LinuxBridge();
     await bridge.listen(DEFAULT_HOTKEY_LINUX);

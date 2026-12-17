@@ -82,6 +82,7 @@ export class LinuxBridge extends NativeBridge {
     if (!accelerator || !isValidAccelerator(accelerator)) {
       // Keep the previous working binding intact and keep reporting it as
       // active; only add why the new key was refused.
+      this.clearVerifyTimer();
       return this.setListener({
         active: this.status.active,
         mode: this.status.mode,
@@ -110,7 +111,9 @@ export class LinuxBridge extends NativeBridge {
           // Keep the previous binding and its verification state. The caller
           // sees the failure, but the bridge keeps reporting the shortcut
           // that still works instead of letting the old callback verify the
-          // replacement.
+          // replacement. Retire the old pending timer so it cannot overwrite
+          // the failure; an activation still verifies the retained binding.
+          this.clearVerifyTimer();
           return this.setListener({
             active: this.status.active,
             mode: this.status.mode,
