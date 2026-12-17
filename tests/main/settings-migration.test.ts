@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createDefaultSettings } from '../../src/main/defaults';
 import { applySettingsUpdate, migrateSettings } from '../../src/main/settings';
-import { DEFAULT_HOTKEY_LINUX, MODIFIER_FLAGS } from '../../src/shared/hotkeys';
+import { DEFAULT_HOTKEY_LINUX, FN_HOTKEY, MODIFIER_FLAGS } from '../../src/shared/hotkeys';
 
 const defaults = createDefaultSettings();
 
@@ -248,7 +248,7 @@ describe('Linux hotkey safety', () => {
       const linuxDefaults = createDefaultSettings();
       const migrated = migrateSettings(
         {
-          hotkey: { keyCode: 61, modifiers: 0, label: 'Right ⌥' },
+          hotkey: FN_HOTKEY,
           copyLastShortcut: 'Control+Alt+Space',
         },
         linuxDefaults,

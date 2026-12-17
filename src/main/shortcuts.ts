@@ -3,6 +3,12 @@ import { globalShortcut } from 'electron';
 import type { ShortcutState } from '../shared/types';
 
 let registered: string | null = null;
+/**
+ * Electron 43's Wayland portal path keeps the old callback after unregister().
+ * A generation check makes a retired copy-last shortcut inert, so it cannot
+ * write the newest transcript to the clipboard after the user turned it off.
+ */
+let generation = 0;
 
 /**
  * Registers the shortcut that copies the last dictation, replacing the one
@@ -10,6 +16,7 @@ let registered: string | null = null;
  * permission, and the keys never reach the app in front.
  */
 export function applyCopyLastShortcut(accelerator: string, onPress: () => void): ShortcutState {
+  const current = ++generation;
   if (registered) {
     globalShortcut.unregister(registered);
     registered = null;
@@ -17,7 +24,12 @@ export function applyCopyLastShortcut(accelerator: string, onPress: () => void):
   if (!accelerator) return 'off';
 
   try {
-    if (globalShortcut.register(accelerator, onPress)) {
+    if (
+      globalShortcut.register(accelerator, () => {
+        if (current !== generation) return;
+        onPress();
+      })
+    ) {
       registered = accelerator;
       return 'active';
     }
@@ -29,6 +41,7 @@ export function applyCopyLastShortcut(accelerator: string, onPress: () => void):
 }
 
 export function releaseShortcuts(): void {
+  generation += 1;
   registered = null;
   globalShortcut.unregisterAll();
 }
