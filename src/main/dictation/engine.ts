@@ -631,11 +631,13 @@ export class DictationEngine {
             return;
           }
         }
-        if (!selected || !getHistorySnapshot().some((candidate) => candidate.id === entry.id)) {
+        const history = getHistorySnapshot();
+        if (!selected || !history.some((candidate) => candidate.id === entry.id)) {
           this.showResult({ phase: 'error', title: status.nothingToCopy, detail: status.entryGone });
           return;
         }
 
+        this.host.broadcastHistory(history);
         this.showResult({
           phase: 'done',
           title: status.saved,
@@ -703,7 +705,11 @@ export class DictationEngine {
 
       let history = entries;
       if (waitForSave) {
-        await flushHistory();
+        await flushHistory().catch((error: unknown) => {
+          // Keep the in-memory transcript available for manual recovery.
+          this.host.broadcastHistory(getHistorySnapshot());
+          throw error;
+        });
         // Deletions can finish while the write is pending. Publish the
         // current collection and never acknowledge a removed transcript.
         history = getHistorySnapshot();

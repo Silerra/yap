@@ -438,17 +438,20 @@ describe('DictationEngine', () => {
     expect(statuses.at(-1)).toMatchObject({ phase: 'error', detail: en.status.entryGone });
   });
 
-  it('does not report Saved on Linux when the History write fails', async () => {
+  it('publishes the current transcript for manual recovery when the Linux History write fails', async () => {
     bridgeKind = 'linux';
-    ownTextField = null;
-    settings = { ...settings, copyToClipboard: false };
+    historyState.entries = [{ id: 'older', status: 'success', finalText: 'An older dictation.' }];
     historyState.flush = async () => {
+      await removeHistoryEntry('older');
       throw new Error('disk full');
     };
 
     await hold(1_200);
     await waitFor(() => statuses.at(-1)?.phase === 'error');
 
+    expect(broadcastHistory).toHaveBeenLastCalledWith([
+      expect.objectContaining({ status: 'success', finalText: 'hallo welt!' }),
+    ]);
     expect(clipboard.readText()).toBe('previous clipboard');
     expect(statuses.at(-1)).toMatchObject({
       title: 'Dictation failed',
@@ -674,9 +677,10 @@ describe('DictationEngine', () => {
     expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Copied', delivery: 'copied', preview: 'Das letzte Diktat.' });
   });
 
-  it('waits for the History write before reporting the last dictation as saved on Linux in the background', async () => {
+  it('publishes the current History after saving the last dictation on Linux in the background', async () => {
     bridgeKind = 'linux';
-    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    const last = { id: 'last', status: 'success', finalText: 'Das letzte Diktat.' };
+    historyState.entries = [last, { id: 'older', status: 'success', finalText: 'Ein älteres.' }];
     let finishFlush!: () => void;
     historyState.flush = () => new Promise((resolve) => {
       finishFlush = resolve;
@@ -686,8 +690,12 @@ describe('DictationEngine', () => {
     await waitFor(() => finishFlush !== undefined);
 
     expect(statuses).toEqual([]);
+    expect(broadcastHistory).not.toHaveBeenCalled();
+    await removeHistoryEntry('older');
     finishFlush();
     await copyLast;
+
+    expect(broadcastHistory).toHaveBeenCalledExactlyOnceWith([last]);
     expect(clipboard.readText()).toBe('previous clipboard');
     expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Saved', delivery: 'saved', preview: 'Das letzte Diktat.' });
   });
@@ -721,6 +729,7 @@ describe('DictationEngine', () => {
     finishFlush();
     await copyLast;
 
+    expect(broadcastHistory).not.toHaveBeenCalled();
     expect(clipboard.readText()).toBe('previous clipboard');
     expect(statuses).toEqual([expect.objectContaining({ phase: 'error', detail: en.status.entryGone })]);
   });
