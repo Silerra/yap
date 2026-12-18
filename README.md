@@ -147,7 +147,7 @@ flowchart LR
 - **The Groq connection is prepared while you speak.** Requests reuse Chromium's connection pool.
 - **Opus keeps uploads compact.** WAV is available as a fallback.
 - **A persistent native helper handles shortcuts and paste.** No new helper process for every dictation.
-- **History and audio save in the background.** Disk writes stay out of the delivery path on macOS and Windows. On Linux, a result that is only saved in History waits for that write to succeed before Yap reports it as saved.
+- **History and audio save in the background.** On Linux, a result that is only saved in History waits for the file and its directory update to sync to disk before Yap reports it as saved.
 - **You see your own results.** Timing is measured in the app, rather than promised as a universal benchmark.
 
 Latency depends on the recording length, selected models, network, service load and computer. Local Whisper trades cloud speed for offline operation. See [Groq's speech-to-text documentation](https://console.groq.com/docs/speech-to-text) for its model capabilities.

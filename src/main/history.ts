@@ -54,13 +54,18 @@ export function getHistorySnapshot(): HistoryEntry[] {
   return entries ?? [];
 }
 
+function writeHistory(snapshot: HistoryEntry[]): Promise<void> {
+  // Later background writes also need syncing to preserve acknowledged dictations.
+  return writeJsonFile(getHistoryPath(), snapshot, false, { durable: process.platform === 'linux' });
+}
+
 function scheduleSave(): void {
   if (saveTimer) {
     clearTimeout(saveTimer);
   }
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    void writeJsonFile(getHistoryPath(), entries ?? [], false).catch((error) => {
+    void writeHistory(getHistorySnapshot()).catch((error) => {
       console.warn('[yap] history could not be saved:', error instanceof Error ? error.message : error);
     });
   }, SAVE_DELAY_MS);
@@ -75,7 +80,7 @@ export async function flushHistory(): Promise<void> {
   }
   // Never create an empty file if History has not been loaded yet.
   if (!entries) return;
-  await writeJsonFile(getHistoryPath(), entries, false);
+  await writeHistory(entries);
 }
 
 function commit(next: HistoryEntry[]): HistoryEntry[] {
