@@ -21,7 +21,7 @@ import { resolveStyleForApp, loadAppRules } from '../app-rules';
 import { deleteAudioRecording, readAudioRecording, writeAudioRecording } from '../audio-store';
 import { applyCorrections, loadCorrections, loadDictionary } from '../dictionary';
 import { prewarmGroq } from '../groq';
-import { addHistoryEntry, flushHistory, loadHistory, removeHistoryEntry, updateHistoryEntry } from '../history';
+import { addHistoryEntry, flushHistory, getHistorySnapshot, loadHistory, removeHistoryEntry, updateHistoryEntry } from '../history';
 import { currentLocale, t } from '../i18n';
 import type { HotkeySignal, NativeBridge } from '../native';
 import { isGroqKeySet } from '../secrets';
@@ -459,8 +459,8 @@ export class DictationEngine {
     });
 
     await persisted;
-    const durable = delivery === 'saved' && this.bridge.kind === 'linux';
-    const saved = await this.updateEntry(
+    const waitForSave = delivery === 'saved' && this.bridge.kind === 'linux';
+    const historyUpdate = await this.updateEntry(
       historyId,
       {
         rawText,
@@ -476,9 +476,12 @@ export class DictationEngine {
         rewriteModel: polished.model,
         appRule: style.matchedApp,
       },
-      durable,
+      waitForSave,
     );
-    if (durable && !saved) throw new Error(t().status.historySaveFailed);
+    if (waitForSave && historyUpdate !== 'updated') {
+      const { status } = t();
+      throw new Error(historyUpdate === 'missing' ? status.entryGone : status.historySaveFailed);
+    }
 
     this.showResult(this.describeDelivery(delivery, polished.text, metrics, polished.notice));
   }
@@ -687,18 +690,25 @@ export class DictationEngine {
   private async updateEntry(
     id: string,
     patch: Parameters<typeof updateHistoryEntry>[1],
-    durable = false,
-  ): Promise<boolean> {
+    waitForSave = false,
+  ): Promise<'updated' | 'missing' | 'failed'> {
     try {
-      const { entries } = await updateHistoryEntry(id, patch);
-      // When Linux reports Saved instead of copying, History is the only
-      // recoverable copy, so success has to wait for the disk write.
-      if (durable) await flushHistory();
-      this.host.broadcastHistory(entries);
-      return true;
+      const { entry, entries } = await updateHistoryEntry(id, patch);
+      if (!entry) return 'missing';
+
+      let history = entries;
+      if (waitForSave) {
+        await flushHistory();
+        // Deletions can finish while the write is pending. Publish the
+        // current collection and never acknowledge a removed transcript.
+        history = getHistorySnapshot();
+        if (!history.some((candidate) => candidate.id === id)) return 'missing';
+      }
+      this.host.broadcastHistory(history);
+      return 'updated';
     } catch (error) {
       console.warn('[yap] history entry could not be updated:', errorMessage(error));
-      return false;
+      return 'failed';
     }
   }
 

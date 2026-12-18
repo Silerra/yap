@@ -49,6 +49,11 @@ export async function loadHistory(): Promise<HistoryEntry[]> {
   return entries;
 }
 
+/** Returns the current in-memory collection without yielding; call after History has been loaded. */
+export function getHistorySnapshot(): HistoryEntry[] {
+  return entries ?? [];
+}
+
 function scheduleSave(): void {
   if (saveTimer) {
     clearTimeout(saveTimer);

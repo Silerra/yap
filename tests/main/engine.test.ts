@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { WebContents } from 'electron';
 
-import type { AppRule, AppSettings, AppStatus, FocusInfo, PermissionsState, RecorderCommand } from '../../src/shared/types';
+import type { AppRule, AppSettings, AppStatus, FocusInfo, HistoryEntry, PermissionsState, RecorderCommand } from '../../src/shared/types';
 import { hotkeyLabel } from '../../src/shared/hotkeys';
 import { de } from '../../src/shared/i18n/de';
+import { en } from '../../src/shared/i18n/en';
 
 const pipeline = vi.hoisted(() => ({
   transcribe: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('../../src/main/audio-store', () => ({
 }));
 vi.mock('../../src/main/history', () => ({
   loadHistory: async () => historyState.entries,
+  getHistorySnapshot: () => historyState.entries,
   addHistoryEntry: async (input: { id: string }) => {
     historyState.entries = [input, ...historyState.entries];
     return { entry: input, entries: historyState.entries };
@@ -59,6 +61,7 @@ import { clipboard } from 'electron';
 
 import { DictationEngine } from '../../src/main/dictation/engine';
 import { createDefaultSettings } from '../../src/main/defaults';
+import { removeHistoryEntry } from '../../src/main/history';
 import { setLocale } from '../../src/main/i18n';
 import type { NativeBridge } from '../../src/main/native';
 
@@ -90,6 +93,7 @@ let ownTextFieldProbe: Promise<boolean | null> | null;
 let ownTextFieldProbes: number;
 let bridgeKind: NativeBridge['kind'];
 let engine: DictationEngine;
+const broadcastHistory = vi.fn<(entries: HistoryEntry[]) => void>();
 
 const NOTES: FocusInfo = { appName: 'Notes', bundleIdentifier: 'com.apple.Notes', processIdentifier: 42 };
 const SLACK: FocusInfo = { appName: 'Slack', bundleIdentifier: 'com.tinyspeck.slackmacgap', processIdentifier: 77 };
@@ -135,6 +139,7 @@ beforeEach(() => {
   rulesState.rules = [];
   historyState.entries = [];
   historyState.flush = async () => undefined;
+  broadcastHistory.mockClear();
 
   pipeline.transcribe.mockReset().mockResolvedValue({ text: 'hallo welt', source: 'cloud', uploadBytes: 1200 });
   pipeline.polish.mockReset().mockImplementation(async ({ text }: { text: string }) => ({ text: `${text}!`, durationMs: 5 }));
@@ -179,7 +184,7 @@ beforeEach(() => {
       isLocalModelReady: () => true,
       getRecorder: async () => recorder,
       setStatus: (status) => statuses.push(status),
-      broadcastHistory: () => undefined,
+      broadcastHistory,
       notify,
       notifyHotkey: () => undefined,
       ownTextFieldFocused: async () => {
@@ -366,10 +371,9 @@ describe('DictationEngine', () => {
     expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
   });
 
-  it('waits for the History write before reporting Saved on Linux', async () => {
+  it('waits for the History write and broadcasts the current History on Linux', async () => {
     bridgeKind = 'linux';
-    ownTextField = null;
-    settings = { ...settings, copyToClipboard: false };
+    historyState.entries = [{ id: 'older', status: 'success', finalText: 'An older dictation.' }];
     let finishFlush!: () => void;
     let flushStarted = false;
     historyState.flush = () =>
@@ -378,16 +382,60 @@ describe('DictationEngine', () => {
         finishFlush = resolve;
       });
 
-    engine.handleHotkey({ type: 'down' });
-    await flush();
-    now += 1_200;
-    engine.handleHotkey({ type: 'up' });
+    await hold(1_200);
     await waitFor(() => flushStarted);
 
+    expect(broadcastHistory).toHaveBeenCalledTimes(1);
     expect(statuses.at(-1)?.phase).not.toBe('done');
+    await removeHistoryEntry('older');
     finishFlush();
     await waitFor(() => statuses.at(-1)?.phase === 'done');
+
+    expect(broadcastHistory).toHaveBeenLastCalledWith([
+      expect.objectContaining({ status: 'success', finalText: 'hallo welt!' }),
+    ]);
     expect(statuses.at(-1)).toMatchObject({ title: 'Saved', delivery: 'saved' });
+  });
+
+  it('does not save a Linux dictation whose entry was removed during transcription', async () => {
+    bridgeKind = 'linux';
+    const flushHistory = vi.fn(async () => undefined);
+    historyState.flush = flushHistory;
+    let finishTranscription!: () => void;
+    pipeline.transcribe.mockImplementationOnce(() => new Promise((resolve) => {
+      finishTranscription = () => resolve({ text: 'hallo welt', source: 'cloud', uploadBytes: 1 });
+    }));
+
+    await hold(1_200);
+    await waitFor(() => historyState.entries.length === 1 && finishTranscription !== undefined);
+    await removeHistoryEntry(historyState.entries[0].id);
+    finishTranscription();
+    await waitFor(() => !engine.hasActiveWork());
+
+    expect(flushHistory).not.toHaveBeenCalled();
+    expect(historyState.entries).toEqual([]);
+    expect(broadcastHistory).toHaveBeenCalledTimes(1);
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({ phase: 'error', detail: en.status.entryGone });
+  });
+
+  it('does not report Saved or rebroadcast a Linux dictation cleared during the History write', async () => {
+    bridgeKind = 'linux';
+    let finishFlush!: () => void;
+    historyState.flush = () => new Promise((resolve) => {
+      finishFlush = resolve;
+    });
+
+    await hold(1_200);
+    await waitFor(() => finishFlush !== undefined);
+    historyState.entries = [];
+    finishFlush();
+    await waitFor(() => !engine.hasActiveWork());
+
+    expect(historyState.entries).toEqual([]);
+    expect(broadcastHistory).toHaveBeenCalledTimes(1);
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses.at(-1)).toMatchObject({ phase: 'error', detail: en.status.entryGone });
   });
 
   it('does not report Saved on Linux when the History write fails', async () => {
