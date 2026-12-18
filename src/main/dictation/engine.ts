@@ -606,9 +606,8 @@ export class DictationEngine {
   }
 
   /**
-   * The copy-last shortcut: the newest dictation that has text goes on the
-   * clipboard, whatever is running. One still being transcribed has no text
-   * yet, so the one before it is the last.
+   * Copy the newest completed dictation, or confirm it is saved in History
+   * when a background clipboard write is unavailable on Linux.
    */
   async copyLastDictation(): Promise<void> {
     const { status } = t();
@@ -620,26 +619,32 @@ export class DictationEngine {
     if (this.bridge.kind === 'linux') {
       const ownTextField = await this.host.ownTextFieldFocused().catch(() => null);
       if (ownTextField === null) {
-        // The shortcut fires while another app has focus; a Wayland clipboard
-        // write is not reliable there, so only report the text in History.
+        // The focus probe may have yielded to a History edit. Use the same
+        // version that the flush will write, and let concurrent deletions win.
+        const selected = getHistorySnapshot().find((candidate) => candidate.id === entry.id);
+        if (selected) {
+          try {
+            await flushHistory();
+          } catch (error) {
+            console.warn('[yap] history could not be saved:', errorMessage(error));
+            this.showResult({ phase: 'error', title: status.dictationFailed, detail: status.historySaveFailed });
+            return;
+          }
+        }
+        if (!selected || !getHistorySnapshot().some((candidate) => candidate.id === entry.id)) {
+          this.showResult({ phase: 'error', title: status.nothingToCopy, detail: status.entryGone });
+          return;
+        }
+
         this.showResult({
           phase: 'done',
           title: status.saved,
           detail: status.lastCopiedLinux,
-          preview: entry.finalText,
+          preview: selected.finalText,
           delivery: 'saved',
         });
         return;
       }
-      clipboard.writeText(entry.finalText);
-      this.showResult({
-        phase: 'done',
-        title: status.copied,
-        detail: status.lastCopied,
-        preview: entry.finalText,
-        delivery: 'copied',
-      });
-      return;
     }
 
     clipboard.writeText(entry.finalText);

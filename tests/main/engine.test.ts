@@ -674,22 +674,67 @@ describe('DictationEngine', () => {
     expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Copied', delivery: 'copied', preview: 'Das letzte Diktat.' });
   });
 
-  it('reports the last dictation as saved on Linux while Yap is in the background', async () => {
+  it('waits for the History write before reporting the last dictation as saved on Linux in the background', async () => {
     bridgeKind = 'linux';
-    ownTextField = null;
     historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    let finishFlush!: () => void;
+    historyState.flush = () => new Promise((resolve) => {
+      finishFlush = resolve;
+    });
 
-    await engine.copyLastDictation();
+    const copyLast = engine.copyLastDictation();
+    await waitFor(() => finishFlush !== undefined);
+
+    expect(statuses).toEqual([]);
+    finishFlush();
+    await copyLast;
     expect(clipboard.readText()).toBe('previous clipboard');
     expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Saved', delivery: 'saved', preview: 'Das letzte Diktat.' });
+  });
+
+  it('reports a History write failure when copying the last dictation from the Linux background', async () => {
+    bridgeKind = 'linux';
+    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    historyState.flush = async () => {
+      throw new Error('disk full');
+    };
+
+    await engine.copyLastDictation();
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses).toEqual([
+      expect.objectContaining({ phase: 'error', title: en.status.dictationFailed, detail: en.status.historySaveFailed }),
+    ]);
+  });
+
+  it('does not report Saved when the last Linux dictation is deleted during the History write', async () => {
+    bridgeKind = 'linux';
+    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    let finishFlush!: () => void;
+    historyState.flush = () => new Promise((resolve) => {
+      finishFlush = resolve;
+    });
+
+    const copyLast = engine.copyLastDictation();
+    await waitFor(() => finishFlush !== undefined);
+    await removeHistoryEntry('last');
+    finishFlush();
+    await copyLast;
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses).toEqual([expect.objectContaining({ phase: 'error', detail: en.status.entryGone })]);
   });
 
   it('copies the last dictation on Linux while Yap is in front', async () => {
     bridgeKind = 'linux';
     ownTextField = false;
     historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    const flushHistory = vi.fn(async () => undefined);
+    historyState.flush = flushHistory;
 
     await engine.copyLastDictation();
+
+    expect(flushHistory).not.toHaveBeenCalled();
     expect(clipboard.readText()).toBe('Das letzte Diktat.');
     expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: 'Copied', delivery: 'copied' });
   });
