@@ -619,6 +619,7 @@ export const de: Messages = {
     audioMissing: 'Die Audiodatei fehlt auf der Festplatte.',
     noAudioFile: 'Zu diesem Diktat gibt es keine Audiodatei mehr.',
     noTextToPaste: 'Dieses Diktat hat keinen Text zum Einfügen.',
+    historyCopyNeedsFocus: 'Hol Yap in den Vordergrund, um dieses Diktat zu kopieren.',
     noGroqKey: 'Es ist kein Groq-API-Key hinterlegt. Füge einen unter Engine hinzu.',
   },
 

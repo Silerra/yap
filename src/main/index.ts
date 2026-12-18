@@ -839,15 +839,15 @@ async function bootstrap(): Promise<void> {
       const entry = (await loadHistory()).find((candidate) => candidate.id === id);
       const text = version === 'raw' ? entry?.rawText : entry?.finalText;
       if (!text) throw new Error(t().status.noTextToPaste);
+      const window = liveWindow(mainWindow);
       if (bridge.kind === 'linux') {
-        // Linux cannot paste into another app. Explicit History redelivery
-        // copies the chosen text while Yap still has focus.
+        // Check after loading History so a clipboard write cannot follow a focus loss during lookup.
+        if (!window?.isFocused()) throw new Error(t().status.historyCopyNeedsFocus);
         await engine.pasteAgain(text);
         return;
       }
       // The user asked for it: Yap steps aside, and macOS gives the focus back
       // to the app behind it. Yap itself activates nothing.
-      const window = liveWindow(mainWindow);
       if (window?.isVisible()) hideMainWindow(window);
       await waitUntilYapIsBehind();
       await engine.pasteAgain(text);

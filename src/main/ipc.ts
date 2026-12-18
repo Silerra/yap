@@ -87,7 +87,8 @@ export function registerIpcHandlers(controller: IpcController): void {
     return controller.installUpdate();
   });
 
-  handle('settings:update', (_event, updates: unknown) => {
+  handle('settings:update', (event, updates: unknown) => {
+    if (!controller.isMainWindow(event.sender)) throw new Error('Settings can only be updated from the main window.');
     if (!updates || typeof updates !== 'object') throw new Error('Expected a settings object.');
     return controller.updateSettings(updates as UpdateSettingsInput);
   });
@@ -205,7 +206,8 @@ export function registerIpcHandlers(controller: IpcController): void {
     if (!target?.audioFilename) throw new Error(t().status.noAudioFile);
     shell.showItemInFolder(resolveAudioPath(controller.getSettings(), target.audioFilename));
   });
-  handle('history:paste', async (_event, id: unknown, version: unknown) => {
+  handle('history:paste', async (event, id: unknown, version: unknown) => {
+    if (!controller.isMainWindow(event.sender)) throw new Error('History redelivery is only available in the main window.');
     if (version !== 'final' && version !== 'raw') throw new Error('Invalid text version.');
     await controller.pasteHistoryEntry(requireString(id, 'the entry'), version);
   });

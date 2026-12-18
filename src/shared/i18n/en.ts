@@ -632,6 +632,7 @@ export const en = {
     audioMissing: 'The audio file is missing on disk.',
     noAudioFile: 'This dictation has no audio file anymore.',
     noTextToPaste: 'This dictation has no text to paste.',
+    historyCopyNeedsFocus: 'Bring Yap to the foreground to copy this dictation.',
     noGroqKey: 'No Groq API key is set. Add one in Engine settings.',
   },
 

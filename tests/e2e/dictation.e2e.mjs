@@ -282,6 +282,13 @@ async function run(context) {
   }, 3_000);
   expect(history.every((entry) => entry.status === 'success'), 'every dictation is in the history', history.map((entry) => entry.status));
 
+  console.log('\nExplicit History redelivery works while Yap is in front');
+  since = await statusCount();
+  await window.evaluate((id) => window.yap.pasteHistoryEntry(id, 'raw'), first.id);
+  result = await waitForResult(since);
+  expect(result.delivery === 'copied' && result.preview === TRANSCRIPT, 'History redelivery copies the selected raw text with automatic copying off', result);
+  expect((await readClipboard()) === TRANSCRIPT, 'the selected raw text is on the clipboard');
+
   console.log('\nA shortcut of your own copies the last dictation from anywhere');
   await window.getByRole('button', { name: 'Set shortcut' }).click();
   await window.keyboard.press('Control+Alt+Shift+Digit6');
@@ -343,6 +350,12 @@ async function run(context) {
   await sleep(200);
   const visibility = await mainWindowVisible();
   expect(visibility.length === 1 && visibility[0] === false, 'the window hides instead of closing', visibility);
+  const clipboardBeforeRedelivery = await readClipboard();
+  const redeliveryError = await window.evaluate((id) =>
+    window.yap.pasteHistoryEntry(id, 'raw').then(() => null, (error) => error.message), first.id);
+  expect(redeliveryError?.includes('Hol Yap in den Vordergrund'), 'History redelivery rejects a request while the window is hidden', redeliveryError);
+  expect((await readClipboard()) === clipboardBeforeRedelivery, 'the background request leaves the clipboard unchanged');
+
   const uploadsBefore = mock.requests.filter((request) => request.path === '/openai/v1/audio/transcriptions').length;
   since = await statusCount();
   await hotkey('down');
