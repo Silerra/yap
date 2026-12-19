@@ -616,7 +616,7 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
 }
 
 function registerCopyLastShortcut(): void {
-  copyLastShortcut = applyCopyLastShortcut(settings.copyLastShortcut, () => void engine.copyLastDictation());
+  copyLastShortcut = applyCopyLastShortcut(settings.copyLastShortcut, (isCurrent) => void engine.copyLastDictation(isCurrent));
   patch({ copyLastShortcut });
 }
 

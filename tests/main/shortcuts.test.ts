@@ -43,6 +43,19 @@ describe('copy-last shortcut', () => {
     expect(presses).toBe(0);
   });
 
+  it('invalidates an in-flight activation when the shortcut is replaced', () => {
+    let active!: () => boolean;
+    expect(applyCopyLastShortcut('Control+Alt+C', (isCurrent) => {
+      active = isCurrent;
+    })).toBe('active');
+
+    shortcuts.__trigger('Control+Alt+C');
+    expect(active()).toBe(true);
+
+    expect(applyCopyLastShortcut('Control+Alt+K', () => undefined)).toBe('active');
+    expect(active()).toBe(false);
+  });
+
   it('keeps the previous callback inert after a failed replacement', () => {
     let first = 0;
     expect(applyCopyLastShortcut('Control+Alt+C', () => first++)).toBe('active');

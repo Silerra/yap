@@ -615,6 +615,7 @@ export const de: Messages = {
     retranscribedDetail: 'Kopier den neuen Text aus dem Verlauf.',
     retranscriptionFailed: 'Neue Transkription fehlgeschlagen',
     entryGone: 'Diesen Eintrag gibt es im Verlauf nicht mehr.',
+    entryChanged: 'Dieses Diktat wurde im Verlauf geändert. Versuch es erneut.',
     audioExpired: 'Die Aufnahme dieses Diktats ist abgelaufen.',
     audioMissing: 'Die Audiodatei fehlt auf der Festplatte.',
     noAudioFile: 'Zu diesem Diktat gibt es keine Audiodatei mehr.',

@@ -628,6 +628,7 @@ export const en = {
     retranscribedDetail: 'Copy the new text from History.',
     retranscriptionFailed: 'Retranscription failed',
     entryGone: 'This history entry no longer exists.',
+    entryChanged: 'This dictation changed in History. Try again.',
     audioExpired: 'The audio of this dictation has expired.',
     audioMissing: 'The audio file is missing on disk.',
     noAudioFile: 'This dictation has no audio file anymore.',

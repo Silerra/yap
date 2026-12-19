@@ -71,16 +71,17 @@ function scheduleSave(): void {
   }, SAVE_DELAY_MS);
 }
 
-/** Writes the current History to disk immediately. Called on quit and before
-    Linux reports a History-only dictation as saved. */
-export async function flushHistory(): Promise<void> {
+/** Writes History immediately and returns the snapshot that was written. */
+export async function flushHistory(): Promise<HistoryEntry[]> {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
   // Never create an empty file if History has not been loaded yet.
-  if (!entries) return;
-  await writeHistory(entries);
+  const snapshot = entries;
+  if (!snapshot) return [];
+  await writeHistory(snapshot);
+  return snapshot;
 }
 
 function commit(next: HistoryEntry[]): HistoryEntry[] {

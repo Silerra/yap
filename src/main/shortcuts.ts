@@ -15,19 +15,19 @@ let generation = 0;
  * before. A system-wide shortcut through the OS hotkey API: it needs no
  * permission, and the keys never reach the app in front.
  */
-export function applyCopyLastShortcut(accelerator: string, onPress: () => void): ShortcutState {
+export function applyCopyLastShortcut(accelerator: string, onPress: (isCurrent: () => boolean) => void): ShortcutState {
   const current = ++generation;
   if (registered) {
     globalShortcut.unregister(registered);
     registered = null;
   }
   if (!accelerator) return 'off';
+  const isCurrent = () => current === generation;
 
   try {
     if (
       globalShortcut.register(accelerator, () => {
-        if (current !== generation) return;
-        onPress();
+        if (isCurrent()) onPress(isCurrent);
       })
     ) {
       registered = accelerator;

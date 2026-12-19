@@ -480,7 +480,9 @@ export class DictationEngine {
     );
     if (waitForSave && historyUpdate !== 'updated') {
       const { status } = t();
-      throw new Error(historyUpdate === 'missing' ? status.entryGone : status.historySaveFailed);
+      if (historyUpdate === 'missing') throw new Error(status.entryGone);
+      if (historyUpdate === 'changed') throw new Error(status.entryChanged);
+      throw new Error(status.historySaveFailed);
     }
 
     this.showResult(this.describeDelivery(delivery, polished.text, metrics, polished.notice));
@@ -609,34 +611,45 @@ export class DictationEngine {
    * Copy the newest completed dictation, or confirm it is saved in History
    * when a background clipboard write is unavailable on Linux.
    */
-  async copyLastDictation(): Promise<void> {
+  async copyLastDictation(isCurrent: () => boolean = () => true): Promise<void> {
     const { status } = t();
     const entry = (await loadHistory()).find((candidate) => candidate.status === 'success' && candidate.finalText);
+    if (!isCurrent()) return;
     if (!entry) {
       this.showResult({ phase: 'error', title: status.nothingToCopy, detail: status.nothingToCopyDetail });
       return;
     }
     if (this.bridge.kind === 'linux') {
       const ownTextField = await this.host.ownTextFieldFocused().catch(() => null);
-      if (ownTextField === null) {
-        // The focus probe may have yielded to a History edit. Use the same
-        // version that the flush will write, and let concurrent deletions win.
-        const selected = getHistorySnapshot().find((candidate) => candidate.id === entry.id);
-        if (selected) {
-          try {
-            await flushHistory();
-          } catch (error) {
-            console.warn('[yap] history could not be saved:', errorMessage(error));
+      if (!isCurrent()) return;
+      let history = getHistorySnapshot();
+      let selected = history.find((candidate) => candidate.id === entry.id);
+      if (ownTextField === null && selected === entry) {
+        try {
+          await flushHistory();
+        } catch (error) {
+          console.warn('[yap] history could not be saved:', errorMessage(error));
+          if (isCurrent()) {
             this.showResult({ phase: 'error', title: status.dictationFailed, detail: status.historySaveFailed });
-            return;
           }
-        }
-        const history = getHistorySnapshot();
-        if (!selected || !history.some((candidate) => candidate.id === entry.id)) {
-          this.showResult({ phase: 'error', title: status.nothingToCopy, detail: status.entryGone });
           return;
         }
+        if (!isCurrent()) return;
+        history = getHistorySnapshot();
+        selected = history.find((candidate) => candidate.id === entry.id);
+      }
 
+      // History entries are replaced, not mutated. A matching ID alone could
+      // be a newer transcription that this invocation did not select.
+      if (selected !== entry) {
+        this.showResult({
+          phase: 'error',
+          title: status.nothingToCopy,
+          detail: selected ? status.entryChanged : status.entryGone,
+        });
+        return;
+      }
+      if (ownTextField === null) {
         this.host.broadcastHistory(history);
         this.showResult({
           phase: 'done',
@@ -698,22 +711,23 @@ export class DictationEngine {
     id: string,
     patch: Parameters<typeof updateHistoryEntry>[1],
     waitForSave = false,
-  ): Promise<'updated' | 'missing' | 'failed'> {
+  ): Promise<'updated' | 'missing' | 'changed' | 'failed'> {
     try {
       const { entry, entries } = await updateHistoryEntry(id, patch);
       if (!entry) return 'missing';
 
       let history = entries;
       if (waitForSave) {
-        await flushHistory().catch((error: unknown) => {
+        const saved = await flushHistory().catch((error: unknown) => {
           // Keep the in-memory transcript available for manual recovery.
           this.host.broadcastHistory(getHistorySnapshot());
           throw error;
         });
-        // Deletions can finish while the write is pending. Publish the
-        // current collection and never acknowledge a removed transcript.
+        // Verify the exact entry both on disk and in the current History.
         history = getHistorySnapshot();
-        if (!history.some((candidate) => candidate.id === id)) return 'missing';
+        const current = history.find((candidate) => candidate.id === id);
+        if (!current) return 'missing';
+        if (current !== entry || !saved.includes(entry)) return 'changed';
       }
       this.host.broadcastHistory(history);
       return 'updated';

@@ -52,7 +52,11 @@ vi.mock('../../src/main/history', () => ({
     historyState.entries = historyState.entries.filter((entry) => entry.id !== id);
     return historyState.entries;
   },
-  flushHistory: () => historyState.flush(),
+  flushHistory: async () => {
+    const snapshot = historyState.entries;
+    await historyState.flush();
+    return snapshot;
+  },
 }));
 vi.mock('../../src/main/groq', () => ({ prewarmGroq: vi.fn() }));
 vi.mock('../../src/main/secrets', () => ({ isGroqKeySet: () => keyState.set }));
@@ -61,7 +65,7 @@ import { clipboard } from 'electron';
 
 import { DictationEngine } from '../../src/main/dictation/engine';
 import { createDefaultSettings } from '../../src/main/defaults';
-import { removeHistoryEntry } from '../../src/main/history';
+import { removeHistoryEntry, updateHistoryEntry } from '../../src/main/history';
 import { setLocale } from '../../src/main/i18n';
 import type { NativeBridge } from '../../src/main/native';
 
@@ -438,6 +442,25 @@ describe('DictationEngine', () => {
     expect(statuses.at(-1)).toMatchObject({ phase: 'error', detail: en.status.entryGone });
   });
 
+  it('does not acknowledge the original Linux transcript if a retranscription replaces it during the write', async () => {
+    bridgeKind = 'linux';
+    let finishFlush!: () => void;
+    historyState.flush = () => new Promise((resolve) => {
+      finishFlush = resolve;
+    });
+
+    await hold(1_200);
+    await waitFor(() => finishFlush !== undefined);
+    pipeline.transcribe.mockResolvedValueOnce({ text: 'a revised transcript', source: 'cloud' });
+    await engine.retranscribe(historyState.entries[0].id, 'transcribe-only');
+    finishFlush();
+    await waitFor(() => !engine.hasActiveWork());
+
+    expect(historyState.entries[0].finalText).toBe('a revised transcript');
+    expect(statuses.at(-1)).toMatchObject({ phase: 'error', detail: en.status.entryChanged });
+    expect(statuses.some((status) => status.delivery === 'saved')).toBe(false);
+  });
+
   it('publishes the current transcript for manual recovery when the Linux History write fails', async () => {
     bridgeKind = 'linux';
     historyState.entries = [{ id: 'older', status: 'success', finalText: 'An older dictation.' }];
@@ -715,7 +738,10 @@ describe('DictationEngine', () => {
     ]);
   });
 
-  it('does not report Saved when the last Linux dictation is deleted during the History write', async () => {
+  it.each([
+    ['deleted', () => removeHistoryEntry('last'), en.status.entryGone],
+    ['replaced', () => updateHistoryEntry('last', { finalText: 'An updated transcript.' }), en.status.entryChanged],
+  ] as const)('does not report Saved when the last Linux dictation is %s during the History write', async (_change, changeHistory, detail) => {
     bridgeKind = 'linux';
     historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
     let finishFlush!: () => void;
@@ -725,13 +751,53 @@ describe('DictationEngine', () => {
 
     const copyLast = engine.copyLastDictation();
     await waitFor(() => finishFlush !== undefined);
-    await removeHistoryEntry('last');
+    await changeHistory();
     finishFlush();
     await copyLast;
 
     expect(broadcastHistory).not.toHaveBeenCalled();
     expect(clipboard.readText()).toBe('previous clipboard');
-    expect(statuses).toEqual([expect.objectContaining({ phase: 'error', detail: en.status.entryGone })]);
+    expect(statuses).toEqual([expect.objectContaining({ phase: 'error', detail })]);
+  });
+
+  it.each([
+    ['deleted', () => removeHistoryEntry('last'), en.status.entryGone],
+    ['replaced', () => updateHistoryEntry('last', { finalText: 'An updated transcript.' }), en.status.entryChanged],
+  ] as const)('does not copy a Linux dictation %s during the foreground focus probe', async (_change, changeHistory, detail) => {
+    bridgeKind = 'linux';
+    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    let finishProbe!: (editable: boolean) => void;
+    ownTextFieldProbe = new Promise((resolve) => {
+      finishProbe = resolve;
+    });
+
+    const copyLast = engine.copyLastDictation();
+    await waitFor(() => ownTextFieldProbes === 1);
+    await changeHistory();
+    finishProbe(false);
+    await copyLast;
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses).toEqual([expect.objectContaining({ phase: 'error', detail })]);
+  });
+
+  it('does not copy when a Linux copy-last shortcut is retired during the foreground focus probe', async () => {
+    bridgeKind = 'linux';
+    historyState.entries = [{ id: 'last', status: 'success', finalText: 'Das letzte Diktat.' }];
+    let finishProbe!: (editable: boolean) => void;
+    ownTextFieldProbe = new Promise((resolve) => {
+      finishProbe = resolve;
+    });
+    let active = true;
+
+    const copyLast = engine.copyLastDictation(() => active);
+    await waitFor(() => ownTextFieldProbes === 1);
+    active = false;
+    finishProbe(false);
+    await copyLast;
+
+    expect(clipboard.readText()).toBe('previous clipboard');
+    expect(statuses).toEqual([]);
   });
 
   it('copies the last dictation on Linux while Yap is in front', async () => {
