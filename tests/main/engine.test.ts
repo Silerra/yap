@@ -13,7 +13,15 @@ const pipeline = vi.hoisted(() => ({
 const keyState = vi.hoisted(() => ({ set: true }));
 const rulesState = vi.hoisted(() => ({ rules: [] as AppRule[] }));
 const historyState = vi.hoisted(() => ({
-  entries: [] as Array<{ id: string; appName?: string; styleMode?: string; appRule?: string; status?: string; finalText?: string }>,
+  entries: [] as Array<{
+    id: string;
+    appName?: string;
+    styleMode?: string;
+    appRule?: string;
+    status?: string;
+    finalText?: string;
+    audioFilename?: string | null;
+  }>,
   flush: async () => undefined as void,
 }));
 
@@ -33,7 +41,7 @@ vi.mock('../../src/main/dictionary', async (importOriginal) => ({
 }));
 vi.mock('../../src/main/audio-store', () => ({
   writeAudioRecording: async (_settings: unknown, id: string) => ({ filename: `${id}.wav`, absolutePath: `/tmp/${id}.wav` }),
-  readAudioRecording: async () => Buffer.alloc(0),
+  readAudioRecording: vi.fn(),
   deleteAudioRecording: async () => undefined,
   computeAudioExpiresAt: (iso: string) => iso,
 }));
@@ -63,6 +71,7 @@ vi.mock('../../src/main/secrets', () => ({ isGroqKeySet: () => keyState.set }));
 
 import { clipboard } from 'electron';
 
+import { readAudioRecording } from '../../src/main/audio-store';
 import { DictationEngine } from '../../src/main/dictation/engine';
 import { createDefaultSettings } from '../../src/main/defaults';
 import { removeHistoryEntry, updateHistoryEntry } from '../../src/main/history';
@@ -144,6 +153,7 @@ beforeEach(() => {
   historyState.entries = [];
   historyState.flush = async () => undefined;
   broadcastHistory.mockClear();
+  vi.mocked(readAudioRecording).mockReset().mockResolvedValue(Buffer.alloc(0));
 
   pipeline.transcribe.mockReset().mockResolvedValue({ text: 'hallo welt', source: 'cloud', uploadBytes: 1200 });
   pipeline.polish.mockReset().mockImplementation(async ({ text }: { text: string }) => ({ text: `${text}!`, durationMs: 5 }));
@@ -459,6 +469,47 @@ describe('DictationEngine', () => {
     expect(historyState.entries[0].finalText).toBe('a revised transcript');
     expect(statuses.at(-1)).toMatchObject({ phase: 'error', detail: en.status.entryChanged });
     expect(statuses.some((status) => status.delivery === 'saved')).toBe(false);
+  });
+
+  it('counts retranscription as active work while looking up History and reading the audio', async () => {
+    bridgeKind = 'linux';
+    historyState.entries = [{ id: 'retry', audioFilename: 'retry.wav' }];
+    let finishRead!: (audio: Buffer) => void;
+    vi.mocked(readAudioRecording).mockImplementationOnce(() => new Promise((resolve) => {
+      finishRead = resolve;
+    }));
+
+    const retry = engine.retranscribe('retry', 'transcribe-only');
+    expect(engine.hasActiveWork()).toBe(true);
+    await waitFor(() => finishRead !== undefined);
+    expect(engine.hasActiveWork()).toBe(true);
+    expect(pipeline.transcribe).not.toHaveBeenCalled();
+
+    finishRead(Buffer.alloc(0));
+    await retry;
+    expect(engine.hasActiveWork()).toBe(false);
+    expect(statuses.at(-1)).toMatchObject({ phase: 'done', title: en.status.retranscribed });
+  });
+
+  it.each([
+    { entryExists: false, audioFilename: null, detail: en.status.entryGone },
+    { entryExists: true, audioFilename: null, detail: en.status.audioExpired },
+    { entryExists: true, audioFilename: 'retry.wav', detail: en.status.audioMissing },
+  ])('releases retranscription after preparation fails: $detail', async ({ entryExists, audioFilename, detail }) => {
+    bridgeKind = 'linux';
+    const history = entryExists ? [{ id: 'retry', finalText: 'Previous transcript.', status: 'success', audioFilename }] : [];
+    historyState.entries = history;
+    vi.mocked(readAudioRecording).mockRejectedValueOnce(new Error('missing audio'));
+
+    const retry = engine.retranscribe('retry', 'transcribe-only');
+    expect(engine.hasActiveWork()).toBe(true);
+    await expect(retry).rejects.toThrow(detail);
+
+    expect(engine.hasActiveWork()).toBe(false);
+    expect(statuses.at(-1)?.phase).toBe('idle');
+    expect(historyState.entries).toEqual(history);
+    expect(broadcastHistory).not.toHaveBeenCalled();
+    expect(pipeline.transcribe).not.toHaveBeenCalled();
   });
 
   it('publishes the current transcript for manual recovery when the Linux History write fails', async () => {

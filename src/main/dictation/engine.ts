@@ -747,18 +747,20 @@ export class DictationEngine {
 
   async retranscribe(id: string, mode: RetranscribeMode): Promise<HistoryEntry[]> {
     const settings = this.host.getSettings();
-    const entry = (await loadHistory()).find((candidate) => candidate.id === id);
-    if (!entry) throw new Error(t().status.entryGone);
-    if (!entry.audioFilename) throw new Error(t().status.audioExpired);
-
-    const wav = await readAudioRecording(settings, entry.audioFilename).catch(() => null);
-    if (!wav) throw new Error(t().status.audioMissing);
-
+    // The restart guard must see the job during History and audio loading too.
     const job: Job = { phase: 'transcribing', retranscribing: true };
     this.jobs.push(job);
-    this.publishStatus();
 
+    let wav: Buffer | null = null;
     try {
+      this.publishStatus();
+      const entry = (await loadHistory()).find((candidate) => candidate.id === id);
+      if (!entry) throw new Error(t().status.entryGone);
+      if (!entry.audioFilename) throw new Error(t().status.audioExpired);
+
+      wav = await readAudioRecording(settings, entry.audioFilename).catch(() => null);
+      if (!wav) throw new Error(t().status.audioMissing);
+
       const [dictionary, corrections] = await Promise.all([loadDictionary(), loadCorrections()]);
       const outcome = await transcribe(settings, { wav: new Uint8Array(wav), opus: null }, dictionary, corrections);
       const rawText = outcome.text.trim();
@@ -803,6 +805,8 @@ export class DictationEngine {
       });
       return loadHistory();
     } catch (error) {
+      // Preparation errors leave the previous transcript intact.
+      if (!wav) throw error;
       await this.updateEntry(id, { status: 'transcription-failed', errorMessage: errorMessage(error) });
       this.showResult({ phase: 'error', title: t().status.retranscriptionFailed, detail: errorMessage(error) });
       throw error;
