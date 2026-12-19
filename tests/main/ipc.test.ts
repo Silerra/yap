@@ -6,7 +6,13 @@ import { DEFAULT_HOTKEY_LINUX } from '../../src/shared/hotkeys';
 const electron = vi.hoisted(() => ({
   handlers: new Map<string, (event: { sender: unknown }, ...args: unknown[]) => unknown>(),
 }));
+const history = vi.hoisted(() => ({
+  loadHistory: vi.fn(async () => []),
+  removeHistoryEntry: vi.fn(async () => []),
+  clearHistory: vi.fn(async () => []),
+}));
 
+vi.mock('../../src/main/history', () => history);
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/yap-test' },
   ipcMain: {
@@ -31,6 +37,7 @@ describe('main-window IPC', () => {
 
   beforeEach(() => {
     electron.handlers.clear();
+    vi.clearAllMocks();
   });
 
   it('only allows the interactive main window to retry the shortcut binding', async () => {
@@ -70,5 +77,25 @@ describe('main-window IPC', () => {
 
     await handler({ sender: mainWindow }, 'entry-id', 'raw');
     expect(pasteHistoryEntry).toHaveBeenCalledExactlyOnceWith('entry-id', 'raw');
+  });
+
+  it.each([
+    { channel: 'history:remove', args: ['entry-id'], operation: history.removeHistoryEntry },
+    { channel: 'history:clear', args: [], operation: history.clearHistory },
+    { channel: 'history:retranscribe', args: ['entry-id', 'transcribe-only'], operation: vi.fn(async () => []) },
+  ])('only allows the main window to invoke $channel', async ({ channel, args, operation }) => {
+    registerIpcHandlers({
+      engine: { retranscribe: operation },
+      isMainWindow,
+      patch: vi.fn(),
+    } as unknown as IpcController);
+    const handler = electron.handlers.get(channel)!;
+
+    await expect(handler({ sender: recorder }, ...args)).rejects.toThrow('from the main window');
+    expect(history.loadHistory).not.toHaveBeenCalled();
+    expect(operation).not.toHaveBeenCalled();
+
+    await handler({ sender: mainWindow }, ...args);
+    expect(operation).toHaveBeenCalledExactlyOnceWith(...args);
   });
 });

@@ -180,7 +180,8 @@ export function registerIpcHandlers(controller: IpcController): void {
     return appRules;
   });
 
-  handle('history:remove', async (_event, id: unknown) => {
+  handle('history:remove', async (event, id: unknown) => {
+    if (!controller.isMainWindow(event.sender)) throw new Error('History can only be changed from the main window.');
     const entryId = requireString(id, 'the entry');
     const target = (await loadHistory()).find((entry) => entry.id === entryId);
     if (target?.audioFilename) {
@@ -190,7 +191,8 @@ export function registerIpcHandlers(controller: IpcController): void {
     controller.patch({ history });
     return history;
   });
-  handle('history:clear', async () => {
+  handle('history:clear', async (event) => {
+    if (!controller.isMainWindow(event.sender)) throw new Error('History can only be changed from the main window.');
     for (const entry of await loadHistory()) {
       if (entry.audioFilename) {
         await deleteAudioRecording(controller.getSettings(), entry.audioFilename).catch(() => undefined);
@@ -211,7 +213,8 @@ export function registerIpcHandlers(controller: IpcController): void {
     if (version !== 'final' && version !== 'raw') throw new Error('Invalid text version.');
     await controller.pasteHistoryEntry(requireString(id, 'the entry'), version);
   });
-  handle('history:retranscribe', async (_event, id: unknown, mode: unknown) => {
+  handle('history:retranscribe', async (event, id: unknown, mode: unknown) => {
+    if (!controller.isMainWindow(event.sender)) throw new Error('History can only be changed from the main window.');
     if (mode !== 'transcribe-only' && mode !== 'transcribe-and-stylize') {
       throw new Error('Invalid retranscription mode.');
     }
