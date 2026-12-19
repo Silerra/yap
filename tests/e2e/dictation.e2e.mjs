@@ -13,7 +13,7 @@
    Usage: npm run build && xvfb-run -a npm run test:e2e */
 
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -391,6 +391,39 @@ async function run(context) {
   const keyCodes = await app.evaluate(() => globalThis.__yapE2E.keyCodesAtRegistration);
   expect(keyCodes.length === 2 && keyCodes.every((code) => code === stored.hotkey.keyCode), 'the previous shortcut is still on disk during both registration attempts', keyCodes);
   expect((await readStoredHotkey()).keyCode === replacement.keyCode, 'the replacement is saved after the request is accepted');
+
+  console.log('\nA settings write failure leaves the displayed shortcut in sync with registration');
+  await app.evaluate(({ globalShortcut }) => {
+    const register = globalShortcut.register;
+    globalShortcut.register = (accelerator, callback) => {
+      if (accelerator !== 'Control+Alt+2') return register.call(globalShortcut, accelerator, callback);
+      globalShortcut.register = register;
+      return true;
+    };
+  });
+  await window.evaluate(() => {
+    window.yap.onStatePatch((patch) => {
+      if (patch.settings) window.__patchedSettings = patch.settings;
+    });
+  });
+
+  const unsavedHotkey = { ...replacement, keyCode: 19 };
+  // Block the temporary write without modifying the saved settings file.
+  const tempFile = `${settingsFile}.${app.process().pid}.tmp`;
+  await mkdir(tempFile);
+  try {
+    const saveError = await window.evaluate((hotkey) =>
+      window.yap.updateSettings({ hotkey, theme: 'dark' }).then(() => null, (error) => error.message), unsavedHotkey);
+    expect(saveError?.includes('Die Einstellungen konnten nicht gespeichert werden'), 'Yap reports the localized save failure', saveError);
+    const patched = await waitFor('the active shortcut in the settings window', () => window.evaluate(() => window.__patchedSettings));
+    expect(patched.hotkey.keyCode === unsavedHotkey.keyCode && patched.theme === stored.theme, 'the window shows the accepted shortcut without applying the unrelated unsaved edit');
+    expect((await readStoredHotkey()).keyCode === replacement.keyCode, 'the settings file still contains the last saved shortcut');
+  } finally {
+    await rmdir(tempFile);
+  }
+
+  await window.evaluate((hotkey) => window.yap.updateSettings({ hotkey }), unsavedHotkey);
+  expect((await readStoredHotkey()).keyCode === unsavedHotkey.keyCode, 'saving the accepted shortcut can be retried');
 }
 
 async function main() {

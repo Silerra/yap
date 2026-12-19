@@ -554,6 +554,7 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
 
   let replacementError: HotkeyErrorCode | null = null;
   let replacementActive = false;
+  let replacementSaveFailed = false;
   if (hotkeyChanged) {
     // On Linux the shortcut also stops a running recording. End it before the
     // old binding is retired, so the session keeps its normal stop path.
@@ -576,7 +577,15 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
     // Keep the previous key on disk until Electron accepts the new binding
     // request. Wayland still verifies it separately on the first activation.
     settings = replacementError ? { ...next, hotkey: previous.hotkey } : next;
-    await saveSettings(settings);
+    try {
+      await saveSettings(settings);
+    } catch (error) {
+      console.warn('[yap] shortcut settings could not be saved:', error);
+      // The portal may not let us restore a retired binding in this process.
+      // Reflect the binding we have, but leave unrelated unsaved edits unapplied.
+      settings = { ...previous, hotkey: settings.hotkey };
+      replacementSaveFailed = true;
+    }
   }
 
   if (previous.launchAtLogin !== settings.launchAtLogin) {
@@ -608,9 +617,15 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
   syncOverlay();
   const state = await getState();
   patch({ settings: state.settings, engine: state.engine });
-  if (replacementError) {
-    const kept = hotkeyLabel(previous.hotkey, t().keys);
-    throw new Error(t().permissions.replacementFailed(kept, t().hotkey.errors[replacementError], replacementActive));
+  if (replacementError || replacementSaveFailed) {
+    const messages = t();
+    const errors: string[] = [];
+    if (replacementError) {
+      const kept = hotkeyLabel(previous.hotkey, messages.keys);
+      errors.push(messages.permissions.replacementFailed(kept, messages.hotkey.errors[replacementError], replacementActive));
+    }
+    if (replacementSaveFailed) errors.push(messages.settings.saveFailed);
+    throw new Error(errors.join(' '));
   }
   return state;
 }

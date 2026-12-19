@@ -302,6 +302,7 @@ export const de: Messages = {
 
   settings: {
     title: 'Einstellungen',
+    saveFailed: 'Die Einstellungen konnten nicht gespeichert werden. Startest du Yap vor dem nächsten Speichern neu, gelten wieder die zuletzt gespeicherten Einstellungen.',
     appearance: 'Darstellung',
     theme: 'Erscheinungsbild',
     themeHint: 'System folgt dem hellen oder dunklen Modus deines Computers.',

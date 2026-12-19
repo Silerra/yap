@@ -311,6 +311,7 @@ export const en = {
 
   settings: {
     title: 'Settings',
+    saveFailed: 'The settings could not be saved. If you restart Yap before saving again, the last saved settings will be used.',
     appearance: 'Appearance',
     theme: 'Theme',
     themeHint: 'System follows the light or dark mode of your computer.',
