@@ -332,7 +332,8 @@ async function run(context) {
     }),
   );
   console.log(`      pill: ${pillLabel}`);
-  const stored = JSON.parse(await readFile(path.join(userData, 'settings.json'), 'utf8'));
+  const settingsFile = path.join(userData, 'settings.json');
+  const stored = JSON.parse(await readFile(settingsFile, 'utf8'));
   expect(stored.uiLanguage === 'de', 'the choice is saved', stored.uiLanguage);
 
   console.log('\nClosing the window keeps Yap running in the menu bar');
@@ -364,6 +365,32 @@ async function run(context) {
   result = await waitForResult(since);
   const uploadsAfter = mock.requests.filter((request) => request.path === '/openai/v1/audio/transcriptions').length;
   expect(result.phase === 'done' && uploadsAfter === uploadsBefore + 1, 'dictation keeps working with the window closed', result);
+
+  console.log('\nA replacement dictation shortcut is saved only after registration accepts it');
+  await app.evaluate(({ globalShortcut }, file) => {
+    const { readFileSync } = process.getBuiltinModule('node:fs');
+    const register = globalShortcut.register;
+    const keyCodes = globalThis.__yapE2E.keyCodesAtRegistration = [];
+    globalShortcut.register = (accelerator, callback) => {
+      if (accelerator !== 'Control+Alt+1') return register.call(globalShortcut, accelerator, callback);
+      keyCodes.push(JSON.parse(readFileSync(file, 'utf8')).hotkey.keyCode);
+      // Simulate a refusal followed by an accepted registration request.
+      if (keyCodes.length === 1) return false;
+      globalShortcut.register = register;
+      return true;
+    };
+  }, settingsFile);
+
+  const replacement = { ...stored.hotkey, keyCode: 18 };
+  const readStoredHotkey = async () => JSON.parse(await readFile(settingsFile, 'utf8')).hotkey;
+  const refused = await window.evaluate((hotkey) => window.yap.updateSettings({ hotkey }).then(() => false, () => true), replacement);
+  expect(refused, 'Yap reports the rejected registration');
+  expect((await readStoredHotkey()).keyCode === stored.hotkey.keyCode, 'the previous shortcut remains saved after rejection');
+
+  await window.evaluate((hotkey) => window.yap.updateSettings({ hotkey }), replacement);
+  const keyCodes = await app.evaluate(() => globalThis.__yapE2E.keyCodesAtRegistration);
+  expect(keyCodes.length === 2 && keyCodes.every((code) => code === stored.hotkey.keyCode), 'the previous shortcut is still on disk during both registration attempts', keyCodes);
+  expect((await readStoredHotkey()).keyCode === replacement.keyCode, 'the replacement is saved after the request is accepted');
 }
 
 async function main() {

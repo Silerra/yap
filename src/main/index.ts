@@ -525,9 +525,7 @@ if (!app.isPackaged && process.env.YAP_E2E === '1') {
 
 /* ── Settings ───────────────────────────────────────────────────────────── */
 
-// Settings writes, hotkey registration and rollback are one transaction.
-// Without this, a second edit could snapshot a proposed hotkey before the
-// first one rolled back and later save that rejected hotkey to disk.
+// Serialize settings updates with shortcut registration and retry.
 let settingsQueue: Promise<void> = Promise.resolve();
 
 function serializeSettings<T>(task: () => Promise<T>): Promise<T> {
@@ -545,11 +543,15 @@ function updateSettings(updates: UpdateSettingsInput): Promise<AppState> {
 
 async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState> {
   const previous = settings;
-  settings = applySettingsUpdate(settings, updates);
-  await saveSettings(settings);
-
+  const next = applySettingsUpdate(previous, updates);
   const hotkeyChanged =
-    previous.hotkey.keyCode !== settings.hotkey.keyCode || previous.hotkey.modifiers !== settings.hotkey.modifiers;
+    previous.hotkey.keyCode !== next.hotkey.keyCode || previous.hotkey.modifiers !== next.hotkey.modifiers;
+  const linuxReplacement = hotkeyChanged && bridge.kind === 'linux';
+  if (!linuxReplacement) {
+    settings = next;
+    await saveSettings(settings);
+  }
+
   let replacementError: HotkeyErrorCode | null = null;
   let replacementActive = false;
   if (hotkeyChanged) {
@@ -557,28 +559,26 @@ async function updateSettingsNow(updates: UpdateSettingsInput): Promise<AppState
     // old binding is retired, so the session keeps its normal stop path.
     engine.stopForHotkeyChange();
     try {
-      const status = await bridge.listen(settings.hotkey);
-      if (status.error && bridge.kind === 'linux') {
-        // Linux keeps the previous binding when the replacement is refused
-        // or fails synchronously. Never persist a shortcut that is not the
-        // one in effect, and tell the caller why the change failed.
-        settings = { ...settings, hotkey: previous.hotkey };
-        await saveSettings(settings);
+      const status = await bridge.listen(next.hotkey);
+      if (status.error && linuxReplacement) {
         replacementError = status.error;
         replacementActive = status.active;
       }
     } catch (error) {
       console.warn('[yap] listen failed:', error);
-      // Only Linux promises to retain the previous binding on failure. Other
-      // bridges may already have stored the new hotkey in their helper.
-      if (bridge.kind === 'linux') {
-        settings = { ...settings, hotkey: previous.hotkey };
-        await saveSettings(settings);
+      if (linuxReplacement) {
         replacementError = 'listener-failed';
         replacementActive = bridge.getListenerStatus().active;
       }
     }
   }
+  if (linuxReplacement) {
+    // Keep the previous key on disk until Electron accepts the new binding
+    // request. Wayland still verifies it separately on the first activation.
+    settings = replacementError ? { ...next, hotkey: previous.hotkey } : next;
+    await saveSettings(settings);
+  }
+
   if (previous.launchAtLogin !== settings.launchAtLogin) {
     applyLaunchAtLogin(settings.launchAtLogin);
   }
